@@ -11,7 +11,7 @@ from sqlalchemy import delete as sa_delete, select, update
 from PIL import Image, UnidentifiedImageError
 
 from concurrent.futures import ThreadPoolExecutor
-from . import ai, brand, creds, imagegen
+from . import ai, brand, creds, imagegen, productscene
 from .auth import current_user
 from .config import CREATIVES_DIR, env
 from .db import session_scope
@@ -41,6 +41,8 @@ class GenIn(BaseModel):
     testimonials: list[Testimonial] = Field(default_factory=list, max_length=3)  # real ones only
     scene: bool = False                                # AI background scenes via Higgsfield
     scene_hint: str = Field("", max_length=200)        # optional art direction, e.g. "cozy bedroom at night"
+    product_scene: bool = False                        # premium: the real product photo placed in a styled scene (needs product_image)
+    product_scene_style: str = Field(productscene.DEFAULT_STYLE, max_length=40)
     headline: str = Field("", max_length=80)           # the owner's own ad text (e.g. edited in the plan) beats generated copy
     subheadline: str = Field("", max_length=300)
     cta: str = Field("", max_length=30)
@@ -73,7 +75,8 @@ def _decode_image(b64: str) -> Image.Image:
 def options(user: dict = Depends(current_user)):
     return {"formats": {p: {k: list(v) for k, v in f.items()} for p, f in FORMATS.items()},
             "themes": list(THEMES), "languages": LANGS, "scene_available": imagegen.available(creds.higgsfield_key(user["id"])),
-            "scene_cost_cap_usd": _cap()}
+            "scene_cost_cap_usd": _cap(), "product_scene_styles": list(productscene.STYLES),
+            "product_scene_cap_usd": productscene.cap()}
 
 
 def _cap() -> float:
@@ -147,6 +150,22 @@ def generate(body: GenIn, user: dict = Depends(current_user)):
             raise HTTPException(400, "Scene backgrounds need your Higgsfield API key (Connections page)")
         ratios = {imagegen.nearest_ratio(*size) for p in set(body.platforms) for size in FORMATS[p].values()}
         scenes, spent, warnings, sprompt = make_scenes(body, ratios, key)
+    pscenes = {}
+    if body.product_scene:
+        if product is None:
+            raise HTTPException(400, "Premium product scene needs your product photo")
+        if body.product_scene_style not in productscene.STYLES:
+            raise HTTPException(400, "unknown product scene style")
+        pkey = creds.higgsfield_key(user["id"])
+        if not imagegen.available(pkey):
+            raise HTTPException(400, "Premium product scenes need your Higgsfield API key (Connections page)")
+        # portrait and square formats only: a landscape layout puts the text in the left half, over the product
+        pratios = {imagegen.nearest_ratio(*size) for p in set(body.platforms) for size in FORMATS[p].values()
+                   if size[0] / size[1] <= 1.4}
+        if pratios:
+            pscenes, pspent, pwarn = productscene.make(product, body.product, body.product_scene_style, pratios, pkey)
+            spent = round(spent + pspent, 4)
+            warnings += pwarn
     out = []
     for platform in dict.fromkeys(body.platforms):
         copy = ai.creative_copy(platform, body.product, body.description, body.audience, body.tone,
@@ -160,8 +179,13 @@ def generate(body: GenIn, user: dict = Depends(current_user)):
         if not link:
             copy = {**copy, "cta": ""}          # a button that goes nowhere is not drawn
         for fmt, size in FORMATS[platform].items():
-            img = render(size, copy, product, body.theme, body.price, body.social_proof, testimonials=tests,
-                         scene=scenes.get(imagegen.nearest_ratio(*size)))
+            ratio = imagegen.nearest_ratio(*size)
+            if size[0] / size[1] <= 1.4 and ratio in pscenes:       # the real product is already in this scene
+                img = render(size, {**copy, "product_name": "", "product_desc": ""}, None, body.theme, body.price,
+                             body.social_proof, testimonials=tests, scene=pscenes[ratio], product_in_scene=True)
+            else:
+                img = render(size, copy, product, body.theme, body.price, body.social_proof, testimonials=tests,
+                             scene=scenes.get(ratio))
             fname = f"{uuid.uuid4().hex}.png"
             img.save(CREATIVES_DIR / fname, optimize=True)
             with session_scope() as session:

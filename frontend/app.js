@@ -1,5 +1,5 @@
-import { auth } from './auth.js?v=brand-29';
-import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-29';
+import { auth } from './auth.js?v=brand-30';
+import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-30';
 
 const authPollers = new Set();
 
@@ -241,6 +241,9 @@ async function creativesPanel(el, refresh) {
           ${Object.keys(opt.formats).map(p => `<label style="display:inline-block;margin-right:16px;width:auto"><input type="checkbox" name="pf" value="${p}" checked style="display:inline;width:auto"> ${label[p]} <span class="muted">(${Object.values(opt.formats[p]).map(s => s.join('×')).join(', ')})</span></label>`).join('')}</fieldset>
         <label style="grid-column:1/-1">${opt.scene_available ? `<input type="checkbox" name="scene" style="display:inline;width:auto"> AI scene backgrounds <span class="muted">(Higgsfield · a few cents per image, capped at $${opt.scene_cost_cap_usd}/run)</span>` : `<span class="muted">${t('AI scene backgrounds: add your Higgsfield API key on the <a href="#connections">Connections</a> page to enable')}</span>`}
           <input name="scene_hint" maxlength="200" placeholder="Scene idea, e.g. cozy bedroom at night (don't name the product)"></label>
+        ${opt.scene_available && opt.product_scene_styles ? `<label style="grid-column:1/-1"><input type="checkbox" name="product_scene" style="display:inline;width:auto"> ${t('Premium product scene')}
+          <span class="muted">${t('Higgsfield places your real product photo in a styled scene. About $0.40 per image, one per format shape. Small print on the packaging may differ slightly, so check the preview.')}</span>
+          <select name="product_scene_style">${opt.product_scene_styles.map(s => `<option>${s}`).join('')}</select></label>` : ''}
         <button class="pri">Generate creatives</button></form>
         <p class="muted" style="margin:10px 0 0">Reviews, ratings and customer counts are never invented — they only appear if you enter them. 9:16 formats keep text inside platform safe zones.</p>
         <div id="cerr" class="toast"></div></details>`;
@@ -255,6 +258,8 @@ async function creativesPanel(el, refresh) {
       for (const k of ['product', 'description', 'audience', 'language', 'tone', 'theme', 'price', 'social_proof', 'link', 'headline', 'subheadline', 'cta']) body[k] = fd.get(k) || '';
       const f = fd.get('img'); if (f && f.size) { if (f.size > 8e6) return $('#cerr', el).textContent = t('Image over 8MB'); body.product_image = await file(f); }
       body.scene = fd.get('scene') === 'on'; body.scene_hint = fd.get('scene_hint') || '';
+      body.product_scene = fd.get('product_scene') === 'on'; body.product_scene_style = fd.get('product_scene_style') || 'Sand Dune Plinth';
+      if (body.product_scene && !body.product_image) return $('#cerr', el).textContent = t('Premium product scene needs a product photo');
       btn.disabled = true; btn.textContent = t('Generating…');
       try { const r = await api('/creatives/generate', { method: 'POST', body }); if (r.warnings.length || r.scene_cost_usd) alert((r.scene_cost_usd ? t('Scene cost: ${c}', { c: r.scene_cost_usd }) + '\\n' : '') + r.warnings.join('\\n')); refresh(); }
       catch (x) { $('#cerr', el).textContent = x.message; btn.disabled = false; btn.textContent = t('Generate creatives'); }

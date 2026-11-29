@@ -15,7 +15,7 @@ from .config import PLATFORMS, validate_clerk_config
 from .db import check_database_revision, dispose_engine, engine, session_scope
 from .models import Campaign, Metric
 from .platforms import make as make_platform
-from . import whatsapp, creatives, videos, cutout, pages, goals, insights, publish, oauth_meta
+from . import whatsapp, creatives, videos, cutout, pages, goals, insights, publish, oauth_meta, productscene
 
 
 @asynccontextmanager
@@ -25,6 +25,7 @@ async def lifespan(app):
     await asyncio.to_thread(lambda: engine().connect().close())
     await asyncio.to_thread(videos.recover)
     await asyncio.to_thread(creds.backfill_links)
+    await asyncio.to_thread(productscene.sweep)
     followups = asyncio.create_task(whatsapp.followup_loop())
     results = asyncio.create_task(insights.sync_loop())
     digests = asyncio.create_task(notify.digest_loop())
@@ -54,6 +55,7 @@ app.include_router(brand.router)
 app.include_router(whatsapp.hook)
 app.include_router(whatsapp.router)
 app.include_router(creatives.router)
+app.include_router(productscene.public)
 app.include_router(videos.router)
 app.include_router(cutout.router)
 app.include_router(publish.router)

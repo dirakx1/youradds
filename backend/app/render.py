@@ -122,16 +122,18 @@ def _gradient(w, h, top, bottom):
     return Image.composite(Image.new("RGB", (w, h), bottom), Image.new("RGB", (w, h), top), mask).convert("RGBA")
 
 
-def _scene(w, h, scene, top, bottom):
+def _scene(w, h, scene, top, bottom, strength=1.0):
     """Cover-fit a generated scene, then add theme-colored scrims top and bottom so text stays readable."""
-    return _scrim(ImageOps.fit(scene.convert("RGBA"), (w, h), Image.LANCZOS), top, bottom)
+    return _scrim(ImageOps.fit(scene.convert("RGBA"), (w, h), Image.LANCZOS), top, bottom, strength)
 
 
-def _scrim(img, top, bottom):
+def _scrim(img, top, bottom, strength=1.0):
+    """strength < 1 for a scene that already contains the product (a premium product scene): lighter, so the photo
+    stays vivid, but still enough for the headline and the button to read."""
     w, h = img.size
     g = Image.linear_gradient("L").resize((w, h))
-    top_a = g.point(lambda v: max(0, int((1 - v / 255 / 0.42) * 0.8 * 255)))
-    bot_a = g.point(lambda v: max(0, int((v / 255 - 0.5) / 0.5 * 0.85 * 255)))
+    top_a = g.point(lambda v: max(0, int((1 - v / 255 / 0.42) * 0.8 * strength * 255)))
+    bot_a = g.point(lambda v: max(0, int((v / 255 - 0.5) / 0.5 * 0.85 * strength * 255)))
     for color, mask in ((top, top_a), (bottom, bot_a)):
         layer = Image.new("RGBA", (w, h), color + (255,))
         layer.putalpha(mask)
@@ -171,15 +173,19 @@ def _paste_product(base, prod, box, accent, glow_on=True):
     return px, py, p.width, p.height
 
 
-def render(size, copy, product, theme="purple", price="", social_proof="", rating=None, testimonials=(), scene=None, overlay=False):
+def render(size, copy, product, theme="purple", price="", social_proof="", rating=None, testimonials=(), scene=None, overlay=False,
+           product_in_scene=False):
     """copy: headline, accent, subheadline, bullets[list], cta. product: RGBA PIL image or None.
-    social_proof/rating/testimonials are shown only when the caller supplies them (never invented)."""
+    social_proof/rating/testimonials are shown only when the caller supplies them (never invented).
+    product_in_scene: `scene` already shows the real product (premium product scene), so no product photo is pasted,
+    the scrims are lighter and the price badge sits low and to the right, away from the product in the middle."""
     w, h = size
     top, bottom, accent, tx, btn_tx = resolve_theme(theme)
     if overlay:  # transparent layer (scrims + text + product) to be composited over a video
         img = _scrim(Image.new("RGBA", (w, h), (0, 0, 0, 0)), top, bottom)
     else:
-        img = _scene(w, h, scene, top, bottom) if scene is not None else _gradient(w, h, top, bottom)
+        img = (_scene(w, h, scene, top, bottom, 0.55 if product_in_scene else 1.0) if scene is not None
+               else _gradient(w, h, top, bottom))
     s = min(w, h) / 1080
     s = max(s, 0.2)
     tall, land = h / w > 1.6, w / h > 1.4
@@ -342,6 +348,9 @@ def render(size, copy, product, theme="purple", price="", social_proof="", ratin
             px, py, pw_, ph_ = placed
             bx1 = min(badge_anchor[0], px + pw_ + bw * 0.3)
             by1 = py + ph_
+        elif product_in_scene:   # the product is in the middle of the scene: badge goes low and right, above the button
+            bx1 = box[2]
+            by1 = box[3] - 10 * s
         else:   # no product photo: put the badge in the middle of the product area
             bx1 = (box[0] + box[2]) / 2 + bw / 2
             by1 = (badge_cy if badge_cy is not None else (box[1] + box[3]) / 2) + bh / 2

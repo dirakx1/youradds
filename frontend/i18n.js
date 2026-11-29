@@ -59,6 +59,9 @@ const ES = {
   'Real customer testimonials (optional, one per line:': 'Testimonios reales de clientes (opcional, uno por línea: ',
   'Platforms': 'Plataformas', 'Generate creatives': 'Generar creatividades', 'Generating…': 'Generando…',
   'AI scene backgrounds': 'Fondos de escena con IA',
+  'Premium product scene': 'Escena premium del producto',
+  'Higgsfield places your real product photo in a styled scene. About $0.40 per image, one per format shape. Small print on the packaging may differ slightly, so check the preview.': 'Higgsfield coloca la foto real de tu producto en una escena con estilo. Cuesta unos US$0,40 por imagen, una por cada forma de formato. La letra pequeña del empaque puede variar un poco: revisa la vista previa.',
+  'Premium product scene needs a product photo': 'La escena premium necesita una foto del producto',
   'Scene idea, e.g. cozy bedroom at night (don\'t name the product)': 'Idea de escena, p. ej. dormitorio acogedor de noche (no nombres el producto)',
   'Reviews, ratings and customer counts are never invented — they only appear if you enter them. 9:16 formats keep text inside platform safe zones.':
     'Las reseñas, valoraciones y cifras de clientes nunca se inventan: solo aparecen si las escribes tú. Los formatos 9:16 mantienen el texto dentro de las zonas seguras de cada plataforma.',

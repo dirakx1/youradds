@@ -68,6 +68,15 @@ def estimate_usd(prompt: str, ratio: str, key: str) -> float | None:
         return None
 
 
+def estimate_body_usd(path: str, body: dict, key: str) -> float | None:
+    """Cost of one request to any model path per Higgsfield's estimate endpoint; None if it can't be determined."""
+    try:
+        r = httpx.post(f"{BASE}/estimate/{path}", json=body, timeout=20, headers={"Authorization": _auth(key)})
+        return float(r.json()["usd"]) if r.status_code < 300 else None
+    except Exception:
+        return None
+
+
 def submit(path: str, body: dict, key: str) -> dict:
     """Submit a request; returns {request_id, status_url, cancel_url}."""
     h = {"Authorization": _auth(key), "Idempotency-Key": str(uuid.uuid4())}
@@ -145,7 +154,11 @@ def _https(url: str) -> str:
 
 
 def generate(prompt: str, ratio: str, key: str, timeout: int = 150) -> Image.Image:
-    d = _submit_wait(_model(), _body(prompt, ratio), timeout, key)
+    return download_image(_submit_wait(_model(), _body(prompt, ratio), timeout, key))
+
+
+def download_image(d: dict) -> Image.Image:
+    """The first image of a completed request."""
     try:
         img = httpx.get(_https(d["images"][0]["url"]), timeout=60, follow_redirects=True)
         img.raise_for_status()

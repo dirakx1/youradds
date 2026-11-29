@@ -207,6 +207,34 @@ def qa_scene(img) -> tuple[bool, str]:
         return True, ""
 
 
+def qa_product_scene(img) -> tuple[bool, str]:
+    """Claude vision check on a premium product scene (real product photo placed in a styled scene). Returns (ok, reason).
+    Fails open if the check itself errors: the owner still sees a preview before anything is used."""
+    if not llm_available():
+        return True, ""
+    try:
+        import base64
+        import io
+        from anthropic import Anthropic
+        im = img.convert("RGB")
+        im.thumbnail((768, 768))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=80)
+        msg = Anthropic(api_key=ANTHROPIC_API_KEY).messages.create(
+            model=AI_MODEL, max_tokens=200,
+            messages=[{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                             "data": base64.b64encode(buf.getvalue()).decode()}},
+                {"type": "text", "text": "This is a product photo placed in a styled scene for an ad; the advertiser will add the "
+                 'headline, price and button themselves. Reply ONLY JSON {"ok": bool, "reason": str}. ok=false if there is any '
+                 "added headline, slogan, price, button, review, rating or watermark in the scene (text printed on the product "
+                 "packaging itself is fine), a person or hand, a distorted or duplicated product, or a cluttered top third."}]}])
+        d = json.loads(re.search(r"\{.*\}", "".join(b.text for b in msg.content if b.type == "text"), re.S).group(0))
+        return bool(d.get("ok")), str(d.get("reason", ""))[:120]
+    except Exception:
+        return True, ""
+
+
 def video_prompt(description: str, tone: str, theme: str, hint: str, duration: int) -> str:
     """Prompt for a product-less background video. Product name/description are deliberately not used."""
     base = (f"Cinematic empty lifestyle background footage, {hint or 'clean modern interior with a table surface'}, "
