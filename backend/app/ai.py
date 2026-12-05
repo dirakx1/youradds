@@ -235,6 +235,58 @@ def qa_product_scene(img) -> tuple[bool, str]:
         return True, ""
 
 
+def detect_subject(img) -> str:
+    """'person', 'animal' or 'none': does the uploaded photo show a real human or an animal as its subject?
+    Claude vision. 'none' when there is no LLM or the check errors (the normal product video is then made)."""
+    if not llm_available():
+        return "none"
+    try:
+        import base64
+        import io
+        from anthropic import Anthropic
+        im = img.convert("RGB")
+        im.thumbnail((768, 768))
+        buf = io.BytesIO()
+        im.save(buf, "JPEG", quality=80)
+        msg = Anthropic(api_key=ANTHROPIC_API_KEY).messages.create(
+            model=AI_MODEL, max_tokens=60,
+            messages=[{"role": "user", "content": [
+                {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                             "data": base64.b64encode(buf.getvalue()).decode()}},
+                {"type": "text", "text": 'Does this photo clearly show a real human being or a real animal as a main subject '
+                 '(not a drawing, mannequin, toy or only a body part such as a hand holding a product)? '
+                 'Reply ONLY JSON {"subject": "person" | "animal" | "none"}. If both appear, answer "person".'}]}])
+        d = json.loads(re.search(r"\{.*\}", "".join(b.text for b in msg.content if b.type == "text"), re.S).group(0))
+        return d.get("subject") if d.get("subject") in ("person", "animal") else "none"
+    except Exception:
+        return "none"
+
+
+def avatar_prompt(kind: str, tone: str, theme: str, hint: str, duration: int) -> str:
+    """Prompt for a video whose subject is the person/animal in the reference photo. The product name and claims are
+    deliberately not used; headline, price and button are drawn by us afterwards."""
+    who = "the person" if kind == "person" else "the animal"
+    base = (f"{who.capitalize()} from the reference image, exactly the same identity, face, body and appearance, "
+            f"{hint or 'in a clean, well-lit modern setting'}, natural subtle movement, "
+            f"{'looking toward the camera with a friendly expression, ' if kind == 'person' else 'calm natural behavior, '}"
+            f"slow gentle camera push-in, soft cinematic lighting, {theme} color palette, "
+            "photorealistic, subject centered with calm space above and below, no text, no letters, no logos, no watermark")
+    if not llm_available():
+        return base
+    try:
+        out = _ask(
+            "You write prompts for a reference-to-video model. Reply with ONLY the prompt (max 450 chars), English.",
+            f"Subject: {who} from the reference image (keep identity unchanged)\nTone: {tone}\nPalette: {theme}\n"
+            f"Advertiser's scene idea: {hint or 'none'}\nClip length: {duration}s\n"
+            "Describe ONE continuous photorealistic shot: the setting, one simple natural movement, lighting, slow camera move. "
+            "Rules: do not name any product or brand; no speech or lip-sync; keep the subject centered with the top and "
+            "bottom uncluttered; no text, letters, numbers, logos or watermarks; no medical, sexual or violent content.",
+            320).strip().strip('"')
+        return (out + ", same identity as the reference image, no text, no logos")[:900]
+    except Exception:
+        return base
+
+
 def video_prompt(description: str, tone: str, theme: str, hint: str, duration: int) -> str:
     """Prompt for a product-less background video. Product name/description are deliberately not used."""
     base = (f"Cinematic empty lifestyle background footage, {hint or 'clean modern interior with a table surface'}, "

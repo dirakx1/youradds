@@ -32,7 +32,7 @@ STYLES = ("Sand Dune Plinth", "Push-Up Pedestal", "Purple Pedestal", "Giant Pack
 DEFAULT_STYLE = STYLES[0]
 ASSUMED_USD = 0.40            # per image when Higgsfield gives no estimate (measured: $0.373 at 2K)
 INPUT_DIR = CREATIVES_DIR.parent / "scene_inputs"
-TTL = 900                     # seconds a staged photo stays reachable (generation takes about 2 minutes)
+TTL = 3600                    # seconds a staged photo stays reachable (scenes take ~2 min; a video may queue for a while)
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{20,64}\.jpg$")
 
 public = APIRouter()          # fetched by Higgsfield: no session header

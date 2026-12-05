@@ -185,6 +185,22 @@ def _vbody(prompt: str, ratio: str, duration: int, resolution: str) -> dict:
             "bitrate_mode": "standard"}      # default is "high": bigger files to download and composite, no benefit for ad clips
 
 
+AVATAR_MODEL = "bytedance/seedance-2.5/reference-to-video"
+AVATAR_USD_PER_S = {"480p": 0.1177, "720p": 0.2647, "1080p": 0.6518}     # Higgsfield pricing text, image references only
+
+
+def _abody(prompt: str, image_url: str, ratio: str, duration: int, resolution: str) -> dict:
+    """Reference-to-video request: the photo of the person/animal is passed as an image reference."""
+    return {"prompt": prompt[:1500], "image_urls": [image_url], "duration": int(duration), "aspect_ratio": ratio,
+            "resolution": resolution if resolution in RES else "720p", "generate_audio": False,
+            "bitrate_mode": "standard"}
+
+
+def estimate_avatar_usd(duration: int, resolution: str) -> float:
+    """Per-second rate x duration (+5% margin). The rate does not depend on the aspect ratio."""
+    return round(AVATAR_USD_PER_S.get(resolution, AVATAR_USD_PER_S["720p"]) * duration * 1.05, 4)
+
+
 def estimate_video_usd(ratio: str, duration: int, resolution: str) -> float:
     """Local estimate from Higgsfield's published formula: tokens = ceil(H*W*seconds*24/1024) at $/1k tokens.
     (Their estimate endpoint returns only prose for this model.) +5% margin for dimension rounding; the

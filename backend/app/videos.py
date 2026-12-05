@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete as sa_delete, select, update
 
-from . import ai, brand, creds, imagegen
+from . import ai, brand, creds, imagegen, productscene
 from .auth import current_user
 from .config import CREATIVES_DIR, env
 from .creatives import LANGS, _decode_image
@@ -55,6 +55,7 @@ class VidIn(BaseModel):
     formats: Optional[list[str]] = None      # 'platform:format' entries, e.g. 'meta:reel'; None = every format of the chosen platforms
     resolution: str = "720p"                  # 480p = cheap draft, 720p = standard
     product_image: Optional[str] = None
+    avatar_consent: bool = False             # the advertiser confirms they may use the likeness of the person in the photo
 
 
 def _cap() -> float:
@@ -89,32 +90,59 @@ def _selected(body: VidIn):
             if wanted is None or f"{p}:{f}" in wanted]
 
 
-def _plan(body: VidIn):
-    prompt = ai.video_prompt(body.description, body.tone, theme_words(body.theme), body.scene_hint, body.duration)
+def _subject(product) -> str:
+    """'person' / 'animal' when the uploaded photo shows one (the video then features that real subject), else 'none'."""
+    return ai.detect_subject(product) if product is not None else "none"
+
+
+def _plan(body: VidIn, subject: str = "none"):
+    if subject != "none":
+        prompt = ai.avatar_prompt(subject, body.tone, theme_words(body.theme), body.scene_hint, body.duration)
+    else:
+        prompt = ai.video_prompt(body.description, body.tone, theme_words(body.theme), body.scene_hint, body.duration)
     ratios = sorted({spec[2] for _, _, spec in _selected(body)})
-    est = {r: imagegen.estimate_video_usd(r, body.duration, body.resolution) for r in ratios}
+    est = {r: (imagegen.estimate_avatar_usd(body.duration, body.resolution) if subject != "none"
+               else imagegen.estimate_video_usd(r, body.duration, body.resolution)) for r in ratios}
     return prompt, est, round(sum(est.values()), 4)
+
+
+def _check_consent(subject: str, body: VidIn):
+    if subject == "person" and not body.avatar_consent:
+        raise HTTPException(400, "The photo shows a person: confirm you have their permission to use their likeness")
 
 
 @router.post("/estimate")
 def estimate(body: VidIn, user: dict = Depends(current_user)):
     _validate(body, user["id"])
-    _, est, total = _plan(body)
-    return {"per_ratio": est, "total_usd": total, "cap_usd": _cap()}
+    subject = _subject(_decode_image(body.product_image) if body.product_image else None)
+    _, est, total = _plan(body, subject)
+    return {"per_ratio": est, "total_usd": total, "cap_usd": _cap(), "subject": subject}
+
+
+class SubjectIn(BaseModel):
+    product_image: str
+
+
+@router.post("/subject")
+def subject_of(body: SubjectIn, user: dict = Depends(current_user)):
+    """Which kind of subject (person / animal / none) the uploaded photo shows, so the form can ask for consent."""
+    return {"subject": _subject(_decode_image(body.product_image) if body.product_image else None)}
 
 
 @router.post("/generate", status_code=202)
 def generate(body: VidIn, bg: BackgroundTasks, user: dict = Depends(current_user)):
     _validate(body, user["id"])
     product = _decode_image(body.product_image) if body.product_image else None
-    prompt, est, total = _plan(body)
+    subject = _subject(product)
+    _check_consent(subject, body)
+    prompt, est, total = _plan(body, subject)
     if total > _cap():
         raise HTTPException(400, f"estimated cost ${total:.2f} exceeds VIDEO_MAX_USD (${_cap():.2f})")
     job = uuid.uuid4().hex
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     if product is not None:
         product.save(JOBS_DIR / f"{job}.png")
-    params = json.dumps({**body.model_dump(exclude={"product_image"}), "prompt": prompt})
+    params = json.dumps({**body.model_dump(exclude={"product_image"}), "prompt": prompt, "subject": subject})
     ids = []
     with session_scope() as session:
         outputs = _selected(body)
@@ -127,7 +155,7 @@ def generate(body: VidIn, bg: BackgroundTasks, user: dict = Depends(current_user
             session.flush()
             ids.append(video.id)
     bg.add_task(run_job, ids)
-    return {"videos": ids, "estimated_usd": total}
+    return {"videos": ids, "estimated_usd": total, "subject": subject}
 
 
 def _set(ids, **kw):
@@ -156,7 +184,7 @@ def _composite(clip: Path, overlay_png: Path, out: Path, w: int, h: int, dur: in
         raise RuntimeError("ffmpeg failed: " + r.stderr[-200:])
 
 
-def _prepare_overlays(rows, body, product, tmp: Path, brand_text: str = ""):
+def _prepare_overlays(rows, body, product, tmp: Path, brand_text: str = "", product_in_scene: bool = False):
     """Ad copy + overlay PNG for every output row. Needs nothing from the generated clip, so run_job does this while
     Higgsfield is still rendering. Returns (copies by platform, overlay path by row id, error text by row id)."""
     copies, overlays, errors = {}, {}, {}
@@ -167,7 +195,7 @@ def _prepare_overlays(rows, body, product, tmp: Path, brand_text: str = ""):
                                                          body.audience, body.tone, LANGS[body.language], body.language, brand_text)
             png = tmp / f"ov_{r['id']}.png"
             render((r["width"], r["height"]), copies[r["platform"]], product, body.theme, body.price,
-                   body.social_proof, overlay=True).save(png)
+                   body.social_proof, overlay=True, product_in_scene=product_in_scene).save(png)
             overlays[r["id"]] = png
         except Exception as e:
             errors[r["id"]] = str(e)[:200]
@@ -201,7 +229,8 @@ def run_job(ids):
     VIDEO_DIR.mkdir(parents=True, exist_ok=True)
     params = json.loads(rows[0]["params"])
     key = creds.higgsfield_key(rows[0]["user_id"])
-    body = VidIn(**{k: v for k, v in params.items() if k != "prompt"})
+    body = VidIn(**{k: v for k, v in params.items() if k not in ("prompt", "subject")})
+    subject = params.get("subject", "none")
     prompt = params["prompt"]
     brand_text = brand.prompt_block(brand.get(rows[0]["user_id"]))
     pimg = JOBS_DIR / f"{rows[0]['job']}.png"
@@ -212,12 +241,19 @@ def run_job(ids):
 
         def gen(ratio):
             grp = [r["id"] for r in rows if r["ratio"] == ratio]
+            spath = None
             try:
                 url = next((r["status_url"] for r in rows if r["ratio"] == ratio and r["status_url"]), None)
                 if not url:   # not submitted yet
                     _set(grp, status="generating")
-                    sub = imagegen.submit(imagegen.VIDEO_MODEL, imagegen._vbody(prompt, ratio, body.duration,
-                                                                               body.resolution), key)
+                    if subject != "none" and product is not None:
+                        # Higgsfield fetches the photo from this URL, possibly while queued: kept until the clip ends
+                        staged, spath = productscene.stage(product)
+                        sub = imagegen.submit(imagegen.AVATAR_MODEL, imagegen._abody(
+                            prompt, staged, ratio, body.duration, body.resolution), key)
+                    else:
+                        sub = imagegen.submit(imagegen.VIDEO_MODEL, imagegen._vbody(prompt, ratio, body.duration,
+                                                                                   body.resolution), key)
                     _set(grp, request_id=sub["request_id"], status_url=sub["status_url"],
                          cancel_url=sub["cancel_url"], provider_status="queued")
                     url = sub["status_url"]
@@ -232,10 +268,14 @@ def run_job(ids):
                 if msg == "timed out":
                     msg = "still processing at Higgsfield after 40 min - use 'Check again' later"
                 errors[ratio] = msg
+            finally:
+                if spath is not None:
+                    spath.unlink(missing_ok=True)
 
         prepared = {}
         _run_clips(sorted({r["ratio"] for r in rows}), gen,
-                   lambda: prepared.update(zip(("copies", "overlays", "errors"), _prepare_overlays(rows, body, product, tmp, brand_text))))
+                   lambda: prepared.update(zip(("copies", "overlays", "errors"), _prepare_overlays(
+                       rows, body, None if subject != "none" else product, tmp, brand_text, subject != "none"))))
         copies, overlays, prep_errors = prepared["copies"], prepared["overlays"], prepared["errors"]
         for r in rows:
             if r["ratio"] not in results:
