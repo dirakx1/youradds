@@ -18,13 +18,15 @@ class RequestTests(unittest.TestCase):
     def test_body_has_image_reference_and_only_allowed_fields(self):
         b = imagegen._abody("p", "https://youradds.co/api/scene-inputs/x.jpg", "9:16", 5, "720p")
         self.assertEqual(b["image_urls"], ["https://youradds.co/api/scene-inputs/x.jpg"])
+        self.assertEqual(imagegen.AVATAR_MODEL, "higgsfield/cinema-studio/4.0")
         self.assertLessEqual(set(b), {"prompt", "image_urls", "duration", "aspect_ratio", "resolution", "generate_audio",
-                                      "bitrate_mode", "draft"})
+                                      "camera_model", "camera_lens", "camera_aperture", "camera_movement", "pacing", "light"})
         self.assertFalse(b["generate_audio"])
+        self.assertEqual(imagegen._abody("p", "u", "9:16", 5, "1080p")["resolution"], "720p")   # Cinema Studio has no 1080p
 
-    def test_estimate_uses_per_second_rate(self):
-        self.assertAlmostEqual(imagegen.estimate_avatar_usd(5, "720p"), 0.2647 * 5 * 1.05, places=3)
-        self.assertLess(imagegen.estimate_avatar_usd(5, "480p"), imagegen.estimate_avatar_usd(5, "720p"))
+    def test_estimate_is_token_metered(self):
+        self.assertAlmostEqual(imagegen.estimate_avatar_usd("9:16", 5, "480p"), 1.08, delta=0.05)      # live test: ~$1.03 + margin
+        self.assertLess(imagegen.estimate_avatar_usd("9:16", 5, "480p"), imagegen.estimate_avatar_usd("9:16", 5, "720p"))
 
 
 class SubjectTests(unittest.TestCase):
@@ -68,7 +70,7 @@ class PlanTests(unittest.TestCase):
             prompt, est, total = videos._plan(body(platforms=["meta", "google"]), "animal")
         ap.assert_called_once()
         self.assertEqual(set(est), {"9:16", "1:1", "16:9"})
-        self.assertAlmostEqual(total, imagegen.estimate_avatar_usd(5, "720p") * 3, places=3)
+        self.assertAlmostEqual(total, sum(imagegen.estimate_avatar_usd(r, 5, "720p") for r in est), places=3)
 
     def test_normal_plan_unchanged(self):
         with patch.object(ai, "video_prompt", return_value="x"):

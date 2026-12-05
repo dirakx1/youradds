@@ -185,20 +185,22 @@ def _vbody(prompt: str, ratio: str, duration: int, resolution: str) -> dict:
             "bitrate_mode": "standard"}      # default is "high": bigger files to download and composite, no benefit for ad clips
 
 
-AVATAR_MODEL = "bytedance/seedance-2.5/reference-to-video"
-AVATAR_USD_PER_S = {"480p": 0.1177, "720p": 0.2647, "1080p": 0.6518}     # Higgsfield pricing text, image references only
+AVATAR_MODEL = "higgsfield/cinema-studio/4.0"      # tested: more realistic and filmic than Seedance reference-to-video
 
 
 def _abody(prompt: str, image_url: str, ratio: str, duration: int, resolution: str) -> dict:
-    """Reference-to-video request: the photo of the person/animal is passed as an image reference."""
+    """Cinema Studio request: the photo of the person/animal is passed as an image reference. 480p/720p only.
+    The camera settings are the ones used in the live test (natural window light, modern lens, slow push-in)."""
     return {"prompt": prompt[:1500], "image_urls": [image_url], "duration": int(duration), "aspect_ratio": ratio,
-            "resolution": resolution if resolution in RES else "720p", "generate_audio": False,
-            "bitrate_mode": "standard"}
+            "resolution": resolution if resolution in ("480p", "720p") else "720p", "generate_audio": False,
+            "camera_model": "modern", "camera_lens": "clean-sharp", "camera_aperture": "f4-moderate",
+            "camera_movement": "slow-zoom-in", "pacing": "single-shot", "light": "window"}
 
 
-def estimate_avatar_usd(duration: int, resolution: str) -> float:
-    """Per-second rate x duration (+5% margin). The rate does not depend on the aspect ratio."""
-    return round(AVATAR_USD_PER_S.get(resolution, AVATAR_USD_PER_S["720p"]) * duration * 1.05, 4)
+def estimate_avatar_usd(ratio: str, duration: int, resolution: str) -> float:
+    """Token-metered like the other video models (no video input): same formula as estimate_video_usd. Higgsfield's
+    estimate endpoint returns nothing for this model."""
+    return estimate_video_usd(ratio, duration, "480p" if resolution == "480p" else "720p")
 
 
 def estimate_video_usd(ratio: str, duration: int, resolution: str) -> float:

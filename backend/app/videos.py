@@ -107,7 +107,7 @@ def _plan(body: VidIn, subject: str = "none"):
     else:
         prompt = ai.video_prompt(body.description, body.tone, theme_words(body.theme), body.scene_hint, body.duration)
     ratios = sorted({spec[2] for _, _, spec in _selected(body)})
-    est = {r: (imagegen.estimate_avatar_usd(body.duration, body.resolution) if subject != "none"
+    est = {r: (imagegen.estimate_avatar_usd(r, body.duration, body.resolution) if subject != "none"
                else imagegen.estimate_video_usd(r, body.duration, body.resolution)) for r in ratios}
     return prompt, est, round(sum(est.values()), 4)
 

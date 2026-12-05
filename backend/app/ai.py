@@ -266,11 +266,11 @@ def avatar_prompt(kind: str, tone: str, theme: str, hint: str, duration: int) ->
     """Prompt for a video whose subject is the person/animal in the reference photo. The product name and claims are
     deliberately not used; headline, price and button are drawn by us afterwards."""
     who = "the person" if kind == "person" else "the animal"
-    base = (f"{who.capitalize()} from the reference image, exactly the same identity, face, body and appearance, "
-            f"{hint or 'in a clean, well-lit modern setting'}, natural subtle movement, "
-            f"{'looking toward the camera with a friendly expression, ' if kind == 'person' else 'calm natural behavior, '}"
-            f"slow gentle camera push-in, soft cinematic lighting, {theme} color palette, "
-            "photorealistic, subject centered with calm space above and below, no text, no letters, no logos, no watermark")
+    base = (f"Hyperrealistic documentary-quality footage of {who} from the reference image, exactly the same identity, "
+            f"face, body and appearance, {hint or 'in a clean, well-lit modern setting'}, natural subtle movement and "
+            f"breathing, {'looking toward the camera with a friendly expression, ' if kind == 'person' else 'calm natural behavior, '}"
+            f"real skin or fur texture, shallow depth of field, soft natural window light, {theme} color palette, "
+            "photorealistic, real camera, subject centered with calm space above and below, no text, no letters, no logos, no watermark")
     if not llm_available():
         return base
     try:
@@ -278,7 +278,7 @@ def avatar_prompt(kind: str, tone: str, theme: str, hint: str, duration: int) ->
             "You write prompts for a reference-to-video model. Reply with ONLY the prompt (max 450 chars), English.",
             f"Subject: {who} from the reference image (keep identity unchanged)\nTone: {tone}\nPalette: {theme}\n"
             f"Advertiser's scene idea: {hint or 'none'}\nClip length: {duration}s\n"
-            "Describe ONE continuous photorealistic shot: the setting, one simple natural movement, lighting, slow camera move. "
+            "Describe ONE continuous hyperrealistic documentary-style shot: the setting, one simple natural movement, natural lighting. "
             "Rules: do not name any product or brand; no speech or lip-sync; keep the subject centered with the top and "
             "bottom uncluttered; no text, letters, numbers, logos or watermarks; no medical, sexual or violent content.",
             320).strip().strip('"')
