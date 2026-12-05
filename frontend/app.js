@@ -408,6 +408,7 @@ async function videosPanel(el) {
         <label>Price badge (optional)<input name="price" maxlength="20"></label>
         <label>Rating line (optional, must be true)<input name="social_proof" maxlength="50"></label>
         <label>Product image (PNG, transparent bg)<input type="file" name="img" accept="image/png,image/jpeg,image/webp"></label>
+        <label>${t('Photo shows')}<select name="subject_hint"><option value="">${t('Detect automatically')}<option value="person">${t('A person')}<option value="animal">${t('An animal')}<option value="none">${t('Only a product')}</select></label>
         <div id="vsubj" class="muted" style="grid-column:1/-1;display:none"><span id="vsubjmsg"></span>
           <label id="vconsent" style="display:none;width:auto"><input type="checkbox" name="avatar_consent" style="display:inline;width:auto"> ${t('I have permission to use this person\'s likeness in an ad')}</label></div>
         <fieldset style="grid-column:1/-1;border:0;padding:0;margin:0"><span class="muted">Platforms</span><br>
@@ -419,14 +420,18 @@ async function videosPanel(el) {
     cutoutButton($('#vf', el)); applyBrand($('#vf', el));
     const file = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
     let vsubject = 'none';
+    const vhint = () => $('#vf select[name=subject_hint]', el).value, veff = () => vhint() || vsubject;
+    const vshow = () => {
+      const k = veff(); $('#vsubj', el).style.display = k === 'none' ? 'none' : '';
+      $('#vsubjmsg', el).textContent = k === 'none' ? '' : t(k === 'person' ? 'A person was detected: the video will feature this person (AI-generated video, label it as such when you publish).' : 'An animal was detected: the video will feature this animal.');
+      $('#vconsent', el).style.display = k === 'person' ? 'block' : 'none';
+    };
+    $('#vf select[name=subject_hint]', el).onchange = vshow;
     $('#vf input[name=img]', el).onchange = async e => {
-      const f = e.target.files[0]; vsubject = 'none'; $('#vsubj', el).style.display = 'none'; $('#vconsent', el).style.display = 'none';
+      const f = e.target.files[0]; vsubject = 'none'; vshow();
       if (!f || f.size > 8e6) return;
       try {
-        vsubject = (await api('/videos/subject', { method: 'POST', body: { product_image: await file(f) } })).subject;
-        if (vsubject === 'none') return;
-        $('#vsubjmsg', el).textContent = t(vsubject === 'person' ? 'A person was detected: the video will feature this person (AI-generated video, label it as such when you publish).' : 'An animal was detected: the video will feature this animal.');
-        $('#vsubj', el).style.display = ''; $('#vconsent', el).style.display = vsubject === 'person' ? 'block' : 'none';
+        vsubject = (await api('/videos/subject', { method: 'POST', body: { product_image: await file(f) } })).subject; vshow();
       } catch (x) { /* detection is optional: the server checks again on generate */ }
     };
     $('#vf', el).onsubmit = async e => {
@@ -435,8 +440,8 @@ async function videosPanel(el) {
       const body = { platforms: [...new Set(formats.map(f => f.split(':')[0]))], formats, duration: +fd.get('duration') };
       for (const k of ['product', 'description', 'audience', 'language', 'theme', 'price', 'social_proof', 'scene_hint', 'resolution']) body[k] = fd.get(k) || '';
       const f = fd.get('img'); if (f && f.size) { if (f.size > 8e6) return $('#verr', el).textContent = t('Image over 8MB'); body.product_image = await file(f); }
-      body.avatar_consent = fd.get('avatar_consent') === 'on';
-      if (vsubject === 'person' && !body.avatar_consent) return $('#verr', el).textContent = t('Confirm you have permission to use this person\'s likeness');
+      body.avatar_consent = fd.get('avatar_consent') === 'on'; body.subject_hint = fd.get('subject_hint') || '';
+      if (body.product_image && veff() === 'person' && !body.avatar_consent) return $('#verr', el).textContent = t('Confirm you have permission to use this person\'s likeness');
       btn.disabled = true;
       try {
         const est = await api('/videos/estimate', { method: 'POST', body });

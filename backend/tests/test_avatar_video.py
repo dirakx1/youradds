@@ -36,6 +36,23 @@ class SubjectTests(unittest.TestCase):
     def test_videos_subject_none_without_photo(self):
         self.assertEqual(videos._subject(None), "none")
 
+    def test_manual_choice_wins_over_detection(self):
+        img = Image.new("RGB", (10, 10))
+        with patch.object(ai, "detect_subject", return_value="none") as det:
+            self.assertEqual(videos._subject(img, "person"), "person")
+            self.assertEqual(videos._subject(img, "animal"), "animal")
+            det.assert_not_called()
+        with patch.object(ai, "detect_subject", return_value="animal"):
+            self.assertEqual(videos._subject(img, "none"), "none")      # forces the normal product video
+            self.assertEqual(videos._subject(img, ""), "animal")        # empty = detect
+            self.assertEqual(videos._subject(img, "bogus"), "animal")
+        self.assertEqual(videos._subject(None, "person"), "none")       # no photo, nothing to feature
+
+    def test_unknown_hint_is_rejected(self):
+        with patch.object(videos.creds, "higgsfield_key", return_value="k"), patch.object(imagegen, "available", return_value=True):
+            with self.assertRaises(HTTPException):
+                videos._validate(body(subject_hint="dragon"), 1)
+
     def test_person_needs_consent(self):
         with self.assertRaises(HTTPException) as c:
             videos._check_consent("person", body())

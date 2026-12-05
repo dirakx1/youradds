@@ -55,6 +55,7 @@ class VidIn(BaseModel):
     formats: Optional[list[str]] = None      # 'platform:format' entries, e.g. 'meta:reel'; None = every format of the chosen platforms
     resolution: str = "720p"                  # 480p = cheap draft, 720p = standard
     product_image: Optional[str] = None
+    subject_hint: str = ""                   # '' = detect automatically; 'person' / 'animal' / 'none' = the advertiser says so
     avatar_consent: bool = False             # the advertiser confirms they may use the likeness of the person in the photo
 
 
@@ -77,6 +78,8 @@ def _validate(body: VidIn, user_id: int) -> str:
             raise HTTPException(400, "unknown video format for the selected platforms")
     if body.resolution not in ("480p", "720p"):
         raise HTTPException(400, "resolution must be 480p or 720p")
+    if body.subject_hint not in ("", "person", "animal", "none"):
+        raise HTTPException(400, "unknown photo subject")
     brand.fill(user_id, body, kind="video")
     if not valid_theme(body.theme) or body.language not in LANGS:
         raise HTTPException(400, "unknown theme or language")
@@ -90,9 +93,12 @@ def _selected(body: VidIn):
             if wanted is None or f"{p}:{f}" in wanted]
 
 
-def _subject(product) -> str:
-    """'person' / 'animal' when the uploaded photo shows one (the video then features that real subject), else 'none'."""
-    return ai.detect_subject(product) if product is not None else "none"
+def _subject(product, hint: str = "") -> str:
+    """'person' / 'animal' when the uploaded photo shows one (the video then features that real subject), else 'none'.
+    The advertiser's own choice (hint) wins over detection, which needs the Anthropic key."""
+    if product is None:
+        return "none"
+    return hint if hint in ("person", "animal", "none") else ai.detect_subject(product)
 
 
 def _plan(body: VidIn, subject: str = "none"):
@@ -114,7 +120,7 @@ def _check_consent(subject: str, body: VidIn):
 @router.post("/estimate")
 def estimate(body: VidIn, user: dict = Depends(current_user)):
     _validate(body, user["id"])
-    subject = _subject(_decode_image(body.product_image) if body.product_image else None)
+    subject = _subject(_decode_image(body.product_image) if body.product_image else None, body.subject_hint)
     _, est, total = _plan(body, subject)
     return {"per_ratio": est, "total_usd": total, "cap_usd": _cap(), "subject": subject}
 
@@ -133,7 +139,7 @@ def subject_of(body: SubjectIn, user: dict = Depends(current_user)):
 def generate(body: VidIn, bg: BackgroundTasks, user: dict = Depends(current_user)):
     _validate(body, user["id"])
     product = _decode_image(body.product_image) if body.product_image else None
-    subject = _subject(product)
+    subject = _subject(product, body.subject_hint)
     _check_consent(subject, body)
     prompt, est, total = _plan(body, subject)
     if total > _cap():
