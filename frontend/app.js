@@ -1,5 +1,5 @@
-import { auth } from './auth.js?v=brand-30';
-import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-30';
+import { auth } from './auth.js?v=brand-33';
+import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-33';
 
 const authPollers = new Set();
 
@@ -8,6 +8,41 @@ let currency = 'COP';   // overwritten from /api/health at boot
 const money = n => { n = Number(n || 0); try { return new Intl.NumberFormat(locale, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', maximumFractionDigits: currency === 'COP' ? 0 : 2 }).format(n); } catch { return '$' + n.toLocaleString(locale); } };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pill = p => `<span class="pill ${esc(p)}">${esc(p)}</span>`;
+
+// ---- themed popups: replace the browser's confirm/prompt/alert -------------------------------------------------------
+// uiConfirm and uiPrompt are async (await them); alert is rerouted to a toast, so existing alert() calls keep working.
+function uiDialog({ message, input, danger, okText, cancelText = t('Cancel') }) {
+  return new Promise(resolve => {
+    const back = document.createElement('div'); back.className = 'ui-back';
+    const ask = input !== undefined, ok = okText || (ask ? t('Confirm') : t('OK'));
+    back.innerHTML = `<div class="ui-modal" role="dialog" aria-modal="true"><div class="ui-ico ${danger ? 'bad' : 'ask'}" aria-hidden="true">${danger ? '!' : '?'}</div>
+      <p style="margin-bottom:${ask ? 12 : 20}px;color:var(--tx)"></p>${ask ? '<input type="text" autocomplete="off">' : ''}
+      <div class="ui-acts"><button type="button" data-no></button><button type="button" class="${danger ? 'danger' : 'pri'}" data-yes></button></div></div>`;
+    $('p', back).textContent = message; $('[data-no]', back).textContent = cancelText; $('[data-yes]', back).textContent = ok;
+    const field = $('input', back), prev = document.activeElement;
+    if (field) field.value = input || '';
+    const done = v => { back.remove(); document.removeEventListener('keydown', key, true); prev?.focus?.(); resolve(v); };
+    const yes = () => done(ask ? field.value : true), no = () => done(ask ? null : false);
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); no(); } else if (e.key === 'Enter' && (ask || e.target === document.body)) { e.preventDefault(); yes(); } };
+    $('[data-yes]', back).onclick = yes; $('[data-no]', back).onclick = no;
+    back.onmousedown = e => { if (e.target === back) no(); };
+    document.addEventListener('keydown', key, true); (document.querySelector('dialog[open]') || document.body).appendChild(back);   // inside an open <dialog> or it would sit behind it
+    (field || $('[data-yes]', back)).focus();
+  });
+}
+const DESTRUCTIVE = /^(delete|remove|disconnect|end management|elimin|quitar|desconect|terminar)/i;   // English and Spanish wording
+const uiConfirm = (message, opts = {}) => { const danger = DESTRUCTIVE.test(message); return uiDialog({ message, danger, okText: danger ? t('Delete') : '', ...opts }); };
+const uiPrompt = (message, value = '') => uiDialog({ message, input: value });
+function uiToast(message, kind = '') {
+  let box = $('.ui-toasts'); if (!box) { box = document.createElement('div'); box.className = 'ui-toasts'; box.popover = 'manual'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); box.showPopover?.(); }
+  const el = document.createElement('div'); el.className = 'ui-toast ' + kind; el.setAttribute('role', kind === 'bad' ? 'alert' : 'status');
+  const text = document.createElement('span'); text.textContent = String(message ?? '');
+  const x = document.createElement('button'); x.type = 'button'; x.setAttribute('aria-label', t('Dismiss')); x.textContent = '×';
+  el.append(text, x); box.appendChild(el);
+  const gone = () => { el.remove(); if (!box.children.length) box.remove(); };
+  x.onclick = gone; setTimeout(gone, kind === 'bad' ? 12000 : 7000);
+}
+window.alert = msg => uiToast(msg, /fail|error|could not|rejected|invalid|no se pudo|fall/i.test(String(msg)) ? 'bad' : '');
 
 let brandCache = null;   // the saved brand ("Mi marca"), or null until the account has completed one
 const brandText = {
@@ -208,7 +243,7 @@ function publishDialog(c, done) {
     say(t('Published to Meta, paused. Open Ads Manager to review it, then press Activate.')); $('[data-act=activate]', dlg).hidden = false; e.target.textContent = t('Published'); e.target.disabled = true; done(); });
   $('[data-act=activate]', dlg).onclick = e => run(e.target, t('Activating…'), async () => {
     const m = current?.money || {};
-    if (!confirm(t('Activate now? Meta will start spending up to {a} {ac} per day.', { a: Number(m.app_amount || 0).toLocaleString(locale), ac: m.app_currency || currency }))) return;
+    if (!await uiConfirm(t('Activate now? Meta will start spending up to {a} {ac} per day.', { a: Number(m.app_amount || 0).toLocaleString(locale), ac: m.app_currency || currency }))) return;
     const r = await api(`/campaigns/${c.id}/activate`, { method: 'POST' }); say(r.approval ? t('Sent to the client for approval. It starts when they approve.') : t('Active. It can take a few minutes to start delivering.')); done(); });
 }
 
@@ -269,7 +304,7 @@ async function creativesPanel(el, refresh) {
       await api(`/creatives/${id}/attach`, { method: 'POST', body: { campaign_id: +e.target.value } }); alert(t('Attached – campaign text updated'));
     };
     el.onclick = async e => {
-      const b = e.target.closest('button[data-del]'); if (!b || !confirm(t('Delete creative?'))) return;
+      const b = e.target.closest('button[data-del]'); if (!b || !await uiConfirm(t('Delete creative?'))) return;
       await api('/creatives/' + b.dataset.del, { method: 'DELETE' }); refresh();
     };
 }
@@ -446,7 +481,7 @@ async function videosPanel(el) {
       try {
         const est = await api('/videos/estimate', { method: 'POST', body });
         if (est.total_usd > est.cap_usd) throw new Error(t('Estimated ${est} exceeds your cap of ${cap} (VIDEO_MAX_USD). Try fewer platforms, a shorter clip or Draft quality.', { est: est.total_usd.toFixed(2), cap: est.cap_usd.toFixed(2) }));
-        if (!confirm(t('Estimated cost: ~${est} ({n} clip(s)). Billed to your Higgsfield balance. Generate?', { est: est.total_usd.toFixed(2), n: Object.keys(est.per_ratio).length }))) { btn.disabled = false; return; }
+        if (!await uiConfirm(t('Estimated cost: ~${est} ({n} clip(s)). Billed to your Higgsfield balance. Generate?', { est: est.total_usd.toFixed(2), n: Object.keys(est.per_ratio).length }))) { btn.disabled = false; return; }
         await api('/videos/generate', { method: 'POST', body }); await refresh(); poll();
       } catch (x) { $('#verr', el).textContent = x.message; }
       btn.disabled = false;
@@ -455,8 +490,8 @@ async function videosPanel(el) {
       const b = e.target.closest('button'); if (!b) return;
       try {
         if (b.dataset.resume) { await api(`/videos/${b.dataset.resume}/resume`, { method: 'POST' }); await refresh(); poll(); }
-        else if (b.dataset.cancel) { if (!confirm(t('Cancel this clip? Higgsfield refunds it if still queued.'))) return; await api(`/videos/${b.dataset.cancel}/cancel`, { method: 'POST' }); refresh(); }
-        else if (b.dataset.del && confirm(t('Delete video?'))) { await api('/videos/' + b.dataset.del, { method: 'DELETE' }); refresh(); }
+        else if (b.dataset.cancel) { if (!await uiConfirm(t('Cancel this clip? Higgsfield refunds it if still queued.'))) return; await api(`/videos/${b.dataset.cancel}/cancel`, { method: 'POST' }); refresh(); }
+        else if (b.dataset.del && await uiConfirm(t('Delete video?'))) { await api('/videos/' + b.dataset.del, { method: 'DELETE' }); refresh(); }
       } catch (x) { alert(t(x.message)); }
     };
     await refresh(); const l = await api('/videos'); if (l.some(v => ['queued', 'generating', 'compositing'].includes(v.status))) poll();
@@ -484,7 +519,7 @@ const views = {
         ${d.by_platform.map(p => `<tr><td data-label="${t('Platform')}">${pill(p.platform)}<td data-label="${t('Spend')}">${money(p.spend)}<td data-label="${t('Revenue')}">${money(p.revenue)}<td data-label="ROAS">${(p.revenue / p.spend || 0).toFixed(2)}x<td data-label="${t('Conversions')}">${p.conversions}<td data-label="${t('Clicks')}">${p.clicks}`).join('')}</table></div>
       </details>`;
     const rm = $('#rmdemo', el);
-    if (rm) rm.onclick = async () => { if (confirm(t('Delete the sample campaigns? Your real campaigns are kept.'))) { await api('/demo', { method: 'DELETE' }); views.dashboard(el); } };
+    if (rm) rm.onclick = async () => { if (await uiConfirm(t('Delete the sample campaigns? Your real campaigns are kept.'))) { await api('/demo', { method: 'DELETE' }); views.dashboard(el); } };
   },
 
   async campaigns(el) {
@@ -516,7 +551,7 @@ const views = {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.pub) return publishDialog(rows.find(r => String(r.id) === b.dataset.pub), () => views.campaigns(el));
       if (b.dataset.t) { const r = await api(`/campaigns/${b.dataset.t}/status?status=${b.dataset.s}`, { method: 'POST' }); if (r.approval) alert(t('Sent to the client for approval. It starts when they approve.')); }
-      else if (b.dataset.d && confirm(t('Delete campaign?'))) await api('/campaigns/' + b.dataset.d, { method: 'DELETE' });
+      else if (b.dataset.d && await uiConfirm(t('Delete campaign?'))) await api('/campaigns/' + b.dataset.d, { method: 'DELETE' });
       else return;
       views.campaigns(el);
     };
@@ -645,7 +680,7 @@ const views = {
       $('#chatbox').onclick = async e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.h !== undefined) await api(`/leads/${id}/handoff?on=${b.dataset.h === '1'}`, { method: 'POST' });
-        else if ('won' in b.dataset) { const v = parseFloat(prompt(t('Sale value ($)?'))); if (!(v > 0)) return; try { await api(`/leads/${id}/won`, { method: 'POST', body: { value: v } }); } catch (x) { return alert(t(x.message)); } }
+        else if ('won' in b.dataset) { const v = parseFloat(await uiPrompt(t('Sale value ($)?'))); if (!(v > 0)) return; try { await api(`/leads/${id}/won`, { method: 'POST', body: { value: v } }); } catch (x) { return alert(t(x.message)); } }
         views.whatsapp(el).then(() => open(id));
       };
     };
@@ -755,7 +790,7 @@ const views = {
           note.querySelectorAll('[data-page]').forEach(b => b.onclick = async () => { await api('/connections/meta/use-page', { method: 'POST', body: { page_id: b.dataset.page } }); views.connections(el); });
         } catch (x) { note.textContent = t(x.message); note.className = 'toast msgline'; }
       };
-      if (clr) clr.onclick = async () => { if (confirm(t('Remove the saved {svc} credentials?', { svc }))) { await api('/connections/' + svc, { method: 'DELETE' }); views.connections(el); } };
+      if (clr) clr.onclick = async () => { if (await uiConfirm(t('Remove the saved {svc} credentials?', { svc }))) { await api('/connections/' + svc, { method: 'DELETE' }); views.connections(el); } };
     });
     const READY = [
       ['payment', 'Add a valid payment method to this ad account', 'https://business.facebook.com/billing_hub/payment_settings'],
@@ -824,7 +859,7 @@ const views = {
       const box = $('#metapanel', el), st = await api(`/staff/accounts/${id}/partner`);
       if (st.partner) {
         box.innerHTML = `<div class="card"><h3>${t('Meta access')}</h3><p>✅ ${t('Connected through youradds')} · <b>${esc(st.ad_account_id)}</b> · ${t('Page')} ${esc(st.page_id)}</p><button type="button" data-pdis>${t('Disconnect')}</button></div>`;
-        $('[data-pdis]', box).onclick = async () => { if (!confirm(t('Disconnect this ad account from the client?'))) return; try { await api(`/staff/accounts/${id}/partner/disconnect`, { method: 'POST' }); metaPanel(id); } catch (x) { alert(x.message); } };
+        $('[data-pdis]', box).onclick = async () => { if (!await uiConfirm(t('Disconnect this ad account from the client?'))) return; try { await api(`/staff/accounts/${id}/partner/disconnect`, { method: 'POST' }); metaPanel(id); } catch (x) { alert(x.message); } };
         return;
       }
       if (st.other_connection) { box.innerHTML = `<div class="card"><h3>${t('Meta access')}</h3><p class="toast">${t('The client already has their own Meta connection. They must disconnect it first.')}</p></div>`; return; }
@@ -849,9 +884,9 @@ const views = {
       try {
         if (b.dataset.open) { await api(`/staff/accounts/${b.dataset.open}/open`, { method: 'POST' }); setActingAs({ id: +b.dataset.open }); location.hash = '#dashboard'; location.reload(); }
         else if (b.dataset.meta) await metaPanel(b.dataset.meta);
-        else if (b.dataset.setreq && confirm(t('Manage this account for the client?'))) { await api(`/staff/accounts/${b.dataset.setreq}/mode`, { method: 'POST', body: { mode: 'managed' } }); views.staff(el); }
+        else if (b.dataset.setreq && await uiConfirm(t('Manage this account for the client?'))) { await api(`/staff/accounts/${b.dataset.setreq}/mode`, { method: 'POST', body: { mode: 'managed' } }); views.staff(el); }
         else if (b.dataset.log) { const log = await api('/staff/audit?account_id=' + b.dataset.log); $('#log', el).innerHTML = `<table>${log.map(r => `<tr><td>${esc(r.at)}</td><td>${esc(r.staff_email)}</td><td>${esc(r.action)}</td></tr>`).join('') || `<tr><td class="muted">${t('No activity yet.')}</td></tr>`}</table>`; }
-        else if (b.dataset.end && confirm(t('Return this account to self-managed?'))) { await api(`/staff/accounts/${b.dataset.end}/mode`, { method: 'POST', body: { mode: 'self' } }); views.staff(el); }
+        else if (b.dataset.end && await uiConfirm(t('Return this account to self-managed?'))) { await api(`/staff/accounts/${b.dataset.end}/mode`, { method: 'POST', body: { mode: 'self' } }); views.staff(el); }
       } catch (x) { alert(x.message); }
     };
     $('#addm', el).onsubmit = async e => {
@@ -862,7 +897,7 @@ const views = {
       } catch (x) { alert(x.message); }
     };
     $('#found', el).onclick = async e => {
-      const b = e.target.closest('[data-set]'); if (!b || !confirm(t('Manage this account for the client?'))) return;
+      const b = e.target.closest('[data-set]'); if (!b || !await uiConfirm(t('Manage this account for the client?'))) return;
       try { await api(`/staff/accounts/${b.dataset.set}/mode`, { method: 'POST', body: { mode: 'managed' } }); views.staff(el); } catch (x) { alert(x.message); }
     };
   },
@@ -1145,10 +1180,10 @@ async function managedCards(el) {
   const box = $('#mgsteps', el);
   box.onchange = e => { const k = e.target.dataset.step; if (k) { try { localStorage.setItem('managed:' + k, e.target.checked ? '1' : ''); } catch {} } };
   $('[data-endmg]', box).onclick = async () => {
-    if (!confirm(t('End management? youradds will lose access to your ad account. Campaigns that are already running keep running.'))) return;
+    if (!await uiConfirm(t('End management? youradds will lose access to your ad account. Campaigns that are already running keep running.'))) return;
     try { await api('/managed/end', { method: 'POST' }); try { localStorage.setItem('mgEnded', '1'); } catch {} window.__youradsMe = { ...window.__youradsMe, mode: 'self' }; again(); } catch (x) { alert(x.message); }
   };
-  box.onclick = async e => { const b = e.target.closest('[data-copy]'); if (b) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); } catch { prompt(t('Copy'), b.dataset.copy); } } };
+  box.onclick = async e => { const b = e.target.closest('[data-copy]'); if (b) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = t('Copied'); } catch { await uiPrompt(t('Copy'), b.dataset.copy); } } };
 }
 
 async function loadApprovals() {
@@ -1159,7 +1194,7 @@ async function loadApprovals() {
   box.innerHTML = list.length ? `<div class="approvals">${list.map(a => `<p><b>${esc(a.name)}</b> · ${a.kind === 'budget' ? `${money(a.daily_budget)} → ${money(a.value)}` : money(a.daily_budget)}/${t('day')} — ${acting ? t('Waiting for the client to approve.') : a.kind === 'budget' ? t('youradds wants to raise the daily budget of this campaign.') : t('youradds wants to start this campaign and spend up to its daily budget.')}${acting ? '' : ` <button type="button" class="pri" data-ap="approve" data-id="${a.id}">${t('Approve')}</button> <button type="button" data-ap="decline" data-id="${a.id}">${t('Decline')}</button>`}</p>`).join('')}</div>` : '';
   box.onclick = async e => {
     const b = e.target.closest('[data-ap]'); if (!b) return;
-    if (b.dataset.ap === 'approve' && !confirm(t('Approve? Meta will start spending on this campaign.'))) return;
+    if (b.dataset.ap === 'approve' && !await uiConfirm(t('Approve? Meta will start spending on this campaign.'))) return;
     b.disabled = true;
     try { const r = await api(`/approvals/${b.dataset.id}/${b.dataset.ap}`, { method: 'POST' }); if (r.sync_error) alert(r.sync_error); } catch (x) { alert(x.message); }
     route();
