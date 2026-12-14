@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete as sa_delete, select, update
 
-from . import ai, brand, creds, imagegen, productscene
+from . import ai, brand, creds, imagegen, plans, productscene
 from .auth import current_user
 from .config import CREATIVES_DIR, env
 from .creatives import LANGS, _decode_image
@@ -59,11 +59,13 @@ class VidIn(BaseModel):
     avatar_consent: bool = False             # the advertiser confirms they may use the likeness of the person in the photo
 
 
-def _cap() -> float:
+def _cap(resolution: str = "720p") -> float:
+    """Most one request may cost. HD (1080p) is about 5x dearer, so it has its own, higher cap."""
+    name, default = ("VIDEO_HD_MAX_USD", 8.0) if resolution == "1080p" else ("VIDEO_MAX_USD", 3.0)
     try:
-        return float(env("VIDEO_MAX_USD") or 3.0)
+        return float(env(name) or default)
     except ValueError:
-        return 3.0
+        return default
 
 
 def _validate(body: VidIn, user_id: int) -> str:
@@ -76,8 +78,8 @@ def _validate(body: VidIn, user_id: int) -> str:
         valid = {f"{p}:{f}" for p in body.platforms for f in VIDEO_FORMATS[p]}
         if not body.formats or any(f not in valid for f in body.formats):
             raise HTTPException(400, "unknown video format for the selected platforms")
-    if body.resolution not in ("480p", "720p"):
-        raise HTTPException(400, "resolution must be 480p or 720p")
+    if body.resolution not in ("480p", "720p", "1080p"):
+        raise HTTPException(400, "resolution must be 480p, 720p or 1080p")
     if body.subject_hint not in ("", "person", "animal", "none"):
         raise HTTPException(400, "unknown photo subject")
     brand.fill(user_id, body, kind="video")
@@ -122,7 +124,13 @@ def estimate(body: VidIn, user: dict = Depends(current_user)):
     _validate(body, user["id"])
     subject = _subject(_decode_image(body.product_image) if body.product_image else None, body.subject_hint)
     _, est, total = _plan(body, subject)
-    return {"per_ratio": est, "total_usd": total, "cap_usd": _cap(), "subject": subject}
+    out = {"per_ratio": est, "total_usd": total, "cap_usd": _cap(body.resolution), "subject": subject,
+           "hd_as_720p": body.resolution == "1080p" and subject != "none", "metered": plans.metered(user["id"])}
+    if out["metered"]:
+        s = plans.summary(user["id"])
+        out["allowance"] = {"plan": s["plan"], "needed": sum(plans.video_units(v) for v in est.values()),
+                            "remaining": s["available"]["video_s"], "limit": s["limits"]["video_s"]}
+    return out
 
 
 class SubjectIn(BaseModel):
@@ -135,20 +143,31 @@ def subject_of(body: SubjectIn, user: dict = Depends(current_user)):
     return {"subject": _subject(_decode_image(body.product_image) if body.product_image else None)}
 
 
-@router.post("/generate", status_code=202)
+@router.post("/generate", status_code=202, dependencies=[Depends(plans.require_active)])
 def generate(body: VidIn, bg: BackgroundTasks, user: dict = Depends(current_user)):
     _validate(body, user["id"])
     product = _decode_image(body.product_image) if body.product_image else None
     subject = _subject(product, body.subject_hint)
     _check_consent(subject, body)
     prompt, est, total = _plan(body, subject)
-    if total > _cap():
-        raise HTTPException(400, f"estimated cost ${total:.2f} exceeds VIDEO_MAX_USD (${_cap():.2f})")
+    if total > _cap(body.resolution):
+        raise HTTPException(400, f"estimated cost ${total:.2f} exceeds the per-video limit (${_cap(body.resolution):.2f})")
     job = uuid.uuid4().hex
+    reserved, metered = [], plans.metered(user["id"])
+    if metered:      # youradds' Higgsfield account pays: take the clips from the plan's monthly allowance
+        try:
+            for ratio, usd in est.items():
+                plans.reserve(user["id"], "video_s", plans.video_units(usd), f"{job}:{ratio}")
+                reserved.append(ratio)
+        except Exception:
+            for ratio in reserved:
+                plans.refund(user["id"], "video_s", f"{job}:{ratio}")
+            raise
     JOBS_DIR.mkdir(parents=True, exist_ok=True)
     if product is not None:
         product.save(JOBS_DIR / f"{job}.png")
-    params = json.dumps({**body.model_dump(exclude={"product_image"}), "prompt": prompt, "subject": subject})
+    params = json.dumps({**body.model_dump(exclude={"product_image"}), "prompt": prompt, "subject": subject,
+                         "metered": metered})
     ids = []
     with session_scope() as session:
         outputs = _selected(body)
@@ -235,7 +254,7 @@ def run_job(ids):
     VIDEO_DIR.mkdir(parents=True, exist_ok=True)
     params = json.loads(rows[0]["params"])
     key = creds.higgsfield_key(rows[0]["user_id"])
-    body = VidIn(**{k: v for k, v in params.items() if k not in ("prompt", "subject")})
+    body = VidIn(**{k: v for k, v in params.items() if k not in ("prompt", "subject", "metered")})
     subject = params.get("subject", "none")
     prompt = params["prompt"]
     brand_text = brand.prompt_block(brand.get(rows[0]["user_id"]))
@@ -243,7 +262,7 @@ def run_job(ids):
     product = Image.open(pimg).convert("RGBA") if pimg.exists() else None
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        results, errors = {}, {}
+        results, errors, pending, delivered = {}, {}, set(), set()
 
         def gen(ratio):
             grp = [r["id"] for r in rows if r["ratio"] == ratio]
@@ -272,6 +291,7 @@ def run_job(ids):
             except Exception as e:
                 msg = str(e)[:200]
                 if msg == "timed out":
+                    pending.add(ratio)     # may still finish: keeps its allowance until it ends for good
                     msg = "still processing at Higgsfield after 40 min - use 'Check again' later"
                 errors[ratio] = msg
             finally:
@@ -296,8 +316,11 @@ def run_job(ids):
                 _composite(results[r["ratio"]], overlays[r["id"]], VIDEO_DIR / fname, r["width"], r["height"], body.duration)
                 _set([r["id"]], status="done", file=fname, headline=copy["headline"], cta=copy.get("cta", ""),
                      error=None)
+                delivered.add(r["ratio"])
             except Exception as e:
                 _set([r["id"]], status="failed", error=str(e)[:200])
+        for ratio in ({r["ratio"] for r in rows} - delivered - pending) if params.get("metered") else ():      # nothing delivered for this clip: give back its allowance
+            plans.refund(rows[0]["user_id"], "video_s", f"{rows[0]['job']}:{ratio}")
 
 
 def recover():
@@ -345,6 +368,8 @@ def cancel(vid: int, user: dict = Depends(current_user)):
     with session_scope() as session:
         session.execute(update(Video).where(Video.job == r["job"], Video.request_id == r["request_id"])
                         .values(status="failed", error="canceled (refunded)", provider_status="canceled", cost_usd=0))
+    if json.loads(r["params"] or "{}").get("metered"):
+        plans.refund(user["id"], "video_s", f"{r['job']}:{r['ratio']}")
     return {"ok": True}
 
 

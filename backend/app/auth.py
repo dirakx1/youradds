@@ -126,7 +126,7 @@ def audit(staff: dict, account_id: int, action: str) -> None:
 
 
 # A client's own sign-in and Meta tokens are never touched by staff acting for them.
-ACT_AS_BLOCKED = ("/api/connections", "/api/oauth/", "/api/approvals", "/api/managed")
+ACT_AS_BLOCKED = ("/api/connections", "/api/oauth/", "/api/approvals", "/api/managed", "/api/billing")
 
 
 def current_user(request: Request) -> dict:

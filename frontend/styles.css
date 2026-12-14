@@ -174,3 +174,7 @@ select,input,textarea{max-width:100%;min-width:0}
 .ui-toast{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;box-shadow:0 14px 30px -12px #000a;white-space:pre-wrap;overflow-wrap:anywhere;animation:ui-pop .16s ease-out}
 .ui-toast.bad{border-left-color:var(--bad)}.ui-toast.ok{border-left-color:var(--ok)}.ui-toast button{margin-left:auto;padding:0 6px;border:0;background:transparent;color:var(--mut)}
 @keyframes ui-fade{from{opacity:0}}@keyframes ui-pop{from{opacity:0;transform:translateY(6px) scale(.98)}}
+
+.plan-banner{position:sticky;top:0;z-index:49;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 16px;background:var(--warn);color:var(--on-acc);font-weight:600}.plan-banner a{color:var(--on-acc);text-decoration:underline}
+.usebar{display:grid;grid-template-columns:minmax(120px,200px) 1fr auto;gap:12px;align-items:center;margin:8px 0}.usebar>div{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.usebar i{display:block;height:100%;background:var(--acc)}.usebar b{font-family:var(--mono);font-size:13px}
+.plancard ul{padding-left:18px;margin:8px 0 14px;color:var(--mut)}.plancard.cur{border-color:var(--acc)}

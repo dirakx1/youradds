@@ -1,5 +1,5 @@
-import { auth } from './auth.js?v=brand-33';
-import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-33';
+import { auth } from './auth.js?v=brand-35';
+import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-35';
 
 const authPollers = new Set();
 
@@ -43,6 +43,8 @@ function uiToast(message, kind = '') {
   x.onclick = gone; setTimeout(gone, kind === 'bad' ? 12000 : 7000);
 }
 window.alert = msg => uiToast(msg, /fail|error|could not|rejected|invalid|no se pudo|fall/i.test(String(msg)) ? 'bad' : '');
+// Monthly allowance of what youradds pays for (server Higgsfield key): shown only when the user is on that key
+const allowance = (a, kind, noun) => a && a.metered ? `<span class="muted">${t('Included in your plan: {n} of {max} {what} left this month', { n: a.remaining[kind], max: a.limits[kind], what: t(noun) })}${a.pack && a.pack[kind] ? ' ' + t('+ {p} from top-up packs', { p: a.pack[kind] }) : ''} · <a href="#plan">${t('Plan')}</a></span>` : '';
 
 let brandCache = null;   // the saved brand ("Mi marca"), or null until the account has completed one
 const brandText = {
@@ -274,10 +276,10 @@ async function creativesPanel(el, refresh) {
         <label style="grid-column:1/-1">Real customer testimonials (optional, one per line: <code>Name: quote</code>)<textarea name="tests" rows="2" maxlength="600"></textarea></label>
         <fieldset style="grid-column:1/-1;border:0;padding:0;margin:0"><span class="muted">Platforms</span><br>
           ${Object.keys(opt.formats).map(p => `<label style="display:inline-block;margin-right:16px;width:auto"><input type="checkbox" name="pf" value="${p}" checked style="display:inline;width:auto"> ${label[p]} <span class="muted">(${Object.values(opt.formats[p]).map(s => s.join('×')).join(', ')})</span></label>`).join('')}</fieldset>
-        <label style="grid-column:1/-1">${opt.scene_available ? `<input type="checkbox" name="scene" style="display:inline;width:auto"> AI scene backgrounds <span class="muted">(Higgsfield · a few cents per image, capped at $${opt.scene_cost_cap_usd}/run)</span>` : `<span class="muted">${t('AI scene backgrounds: add your Higgsfield API key on the <a href="#connections">Connections</a> page to enable')}</span>`}
+        <label style="grid-column:1/-1">${opt.scene_available ? `<input type="checkbox" name="scene" style="display:inline;width:auto"> AI scene backgrounds <span class="muted">(Higgsfield · a few cents per image, capped at $${opt.scene_cost_cap_usd}/run)</span> ${allowance(opt.allowance, 'bg', 'scene backgrounds')}` : `<span class="muted">${t('AI scene backgrounds: add your Higgsfield API key on the <a href="#connections">Connections</a> page to enable')}</span>`}
           <input name="scene_hint" maxlength="200" placeholder="Scene idea, e.g. cozy bedroom at night (don't name the product)"></label>
         ${opt.scene_available && opt.product_scene_styles ? `<label style="grid-column:1/-1"><input type="checkbox" name="product_scene" style="display:inline;width:auto"> ${t('Premium product scene')}
-          <span class="muted">${t('Higgsfield places your real product photo in a styled scene. About $0.40 per image, one per format shape. Small print on the packaging may differ slightly, so check the preview.')}</span>
+          <span class="muted">${t('Higgsfield places your real product photo in a styled scene. About $0.40 per image, one per format shape. Small print on the packaging may differ slightly, so check the preview.')}</span> ${allowance(opt.allowance, 'scene', 'premium product scenes')}
           <select name="product_scene_style">${opt.product_scene_styles.map(s => `<option>${s}`).join('')}</select></label>` : ''}
         <button class="pri">Generate creatives</button></form>
         <p class="muted" style="margin:10px 0 0">Reviews, ratings and customer counts are never invented — they only appear if you enter them. 9:16 formats keep text inside platform safe zones.</p>
@@ -430,6 +432,7 @@ async function videosPanel(el) {
     el.innerHTML = `<div id="vlist" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))"></div>
       <details class="card adv" id="vdet"><summary>${t('Make a video (AI background + your product, text and CTA)')}</summary>
       ${opt.scene_available ? '' : `<p class="toast">${t('Add your Higgsfield API key on the <a href="#connections">Connections</a> page to enable video.')}</p>`}
+      ${allowance(opt.allowance, 'video_s', 'video seconds')}
       <form id="vf" class="row">
         <label>Product name<input name="product" required maxlength="80"></label>
         <label>Description (facts only)<input name="description" maxlength="500"></label>
@@ -438,7 +441,7 @@ async function videosPanel(el) {
         <label>Language<select name="language">${Object.entries(opt.languages).map(([k, v]) => `<option value="${k}">${v}`).join('')}</select></label>
         <label>Theme<select name="theme">${opt.themes.map(t => `<option>${t}`).join('')}</select></label>
         <label>Length<select name="duration"><option>4<option selected>5<option>8<option>10<option>15</select></label>
-        <label>Quality<select name="resolution"><option value="480p">Draft 480p (~$0.21/s)<option value="720p" selected>Standard 720p (~$0.46/s)</select></label>
+        <label>Quality<select name="resolution"><option value="480p">Draft 480p (~$0.21/s)<option value="720p" selected>Standard 720p (~$0.46/s)<option value="1080p">HD 1080p (~$1.20/s, about 5× the video seconds)</select></label>
         <label>${t('Button link: web page or WhatsApp number')}<input name="link" maxlength="300" placeholder="${t('Empty = your brand website or WhatsApp')}"></label>
         <label>Price badge (optional)<input name="price" maxlength="20"></label>
         <label>Rating line (optional, must be true)<input name="social_proof" maxlength="50"></label>
@@ -481,7 +484,11 @@ async function videosPanel(el) {
       try {
         const est = await api('/videos/estimate', { method: 'POST', body });
         if (est.total_usd > est.cap_usd) throw new Error(t('Estimated ${est} exceeds your cap of ${cap} (VIDEO_MAX_USD). Try fewer platforms, a shorter clip or Draft quality.', { est: est.total_usd.toFixed(2), cap: est.cap_usd.toFixed(2) }));
-        if (!await uiConfirm(t('Estimated cost: ~${est} ({n} clip(s)). Billed to your Higgsfield balance. Generate?', { est: est.total_usd.toFixed(2), n: Object.keys(est.per_ratio).length }))) { btn.disabled = false; return; }
+        if (est.allowance && est.allowance.needed > est.allowance.remaining) throw new Error(t('Not enough video seconds left this month ({left}); this needs {n}. Upgrade your plan or connect your own Higgsfield key.', { left: est.allowance.remaining, n: est.allowance.needed }));
+        if (est.hd_as_720p) alert(t('HD is not available for photos with a person or an animal: this clip is made at 720p.'));
+        const ask = est.allowance ? t('This video uses {n} of your {left} video seconds left this month. Generate?', { n: est.allowance.needed, left: est.allowance.remaining })
+          : t('Estimated cost: ~${est} ({n} clip(s)). Billed to your Higgsfield balance. Generate?', { est: est.total_usd.toFixed(2), n: Object.keys(est.per_ratio).length });
+        if (!await uiConfirm(ask)) { btn.disabled = false; return; }
         await api('/videos/generate', { method: 'POST', body }); await refresh(); poll();
       } catch (x) { $('#verr', el).textContent = x.message; }
       btn.disabled = false;
@@ -844,6 +851,40 @@ const views = {
     managedCards(el);
   },
 
+  async plan(el) {
+    const b = await api('/billing');
+    const COP = n => new Intl.NumberFormat(locale, { style: 'currency', currency: 'COP', currencyDisplay: 'narrowSymbol', maximumFractionDigits: 0 }).format(n);
+    const names = { prueba: 'Free trial', vencida: 'Trial ended', arranque: 'Arranque', crece: 'Crece', pro: 'Pro' };
+    const bar = (kind, label) => { const lim = b.limits[b.plan][kind], used = b.used[kind], pk = b.pack[kind] || 0;
+      return lim || pk ? `<div class="usebar"><span>${t(label)}</span><div><i style="width:${lim ? Math.min(100, Math.round(used / lim * 100)) : 100}%"></i></div><b>${Math.max(0, lim - used)} / ${lim}${pk ? ' + ' + pk : ''}</b></div>` : ''; };
+    const status = b.plan === 'prueba' ? t('Free trial: {n} day(s) left', { n: b.trial_days_left }) : b.plan === 'vencida' ? t('Your free trial has ended. Choose a plan to keep creating.')
+      : b.status === 'past_due' ? t('Payment failed. Update your payment method.') : (b.renews_at ? t('Renews on {d}', { d: b.renews_at.slice(0, 10) }) : '');
+    const sellable = ['arranque', 'crece', 'pro'];
+    const feat = p => { const l = b.limits[p]; return `<li>${t('{n} video seconds a month', { n: l.video_s })}</li><li>${t('{n} premium product scenes', { n: l.scene })}</li><li>${t('{n} scene backgrounds', { n: l.bg })}</li>`; };
+    el.innerHTML = `<h2>${t('Plan')}</h2>
+      ${b.configured ? '' : `<p class="toast">${t('Payments are not enabled yet.')}</p>`}
+      <div class="card"><h3>${t(names[b.plan])}</h3><p class="muted">${esc(status)}</p>
+        ${bar('video_s', 'Video seconds')}${bar('scene', 'Premium product scenes')}${bar('bg', 'Scene backgrounds')}
+        ${b.subscribed ? `<button type="button" data-portal>${t('Manage billing')}</button>` : ''}</div>
+      <div class="grid plans" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${sellable.map(p => `<div class="card plancard${b.stored_plan === p ? ' cur' : ''}"><h3>${names[p]}</h3>
+        <p class="kpi"><b>${COP(b.prices_cop[p])}</b><small>${t('per month, IVA included')}</small></p><ul>${feat(p)}</ul>
+        ${b.stored_plan === p ? `<span class="muted">${t('Your plan')}</span>` : `<button type="button" class="pri" data-plan="${p}"${b.configured && !b.subscribed ? '' : ' disabled'}>${t('Choose')}</button>`}</div>`).join('')}</div>
+      ${b.subscribed ? `<p class="muted">${t('To change or cancel your plan, use Manage billing.')}</p>` : ''}
+      <div class="card"><h3>${t('Video top-up pack')}</h3><p>${t('{n} extra video seconds (5 clips of 5 s) for {p}. They do not expire at month end.', { n: b.packs.video25.amount, p: COP(b.packs.video25.cop) })}</p>
+        <button type="button" data-pack${b.configured ? '' : ' disabled'}>${t('Buy pack')}</button></div>
+      ${b.metered ? '' : `<p class="muted">${t('Allowances apply to what youradds pays for. If you connect your own Higgsfield key, your generations use your own balance.')}</p>`}`;
+    if (/paid=1|pack=1/.test(location.hash)) alert(t('Thanks! Your payment is being confirmed; this page updates in a few seconds.'));
+    el.onclick = async e => {
+      const x = e.target.closest('button'); if (!x) return;
+      try {
+        let r;
+        if (x.dataset.plan) r = await api('/billing/checkout', { method: 'POST', body: { plan: x.dataset.plan } });
+        else if (x.dataset.pack !== undefined) r = await api('/billing/pack', { method: 'POST', body: { pack: 'video25' } });
+        else if (x.dataset.portal !== undefined) r = await api('/billing/portal', { method: 'POST' });
+        if (r && r.url) location.href = r.url;
+      } catch (err) { alert(err.message); }
+    };
+  },
   async staff(el) {
     const [rows, reqs] = await Promise.all([api('/staff/accounts'), api('/staff/requests')]);
     el.innerHTML = `${reqs.length ? `<h2>${t('Requests to be managed')}</h2><table>${reqs.map(r => `<tr><td>${esc(r.email)}</td><td>${esc(r.name || '')}</td><td>${esc((r.requested_at || '').slice(0, 10))}</td><td><button type="button" class="pri" data-setreq="${r.id}">${t('Set as managed')}</button></td></tr>`).join('')}</table>` : ''}
@@ -853,7 +894,9 @@ const views = {
       <form id="addm" class="stack"><label>${t('Find an account by email')}<input name="q" type="search" minlength="3" placeholder="name@example.com" required></label><button class="pri">${t('Search')}</button></form>
       <div id="found"></div>
       <div id="metapanel"></div>
+      <div id="hfpanel"></div>
       <div id="log"></div>`;
+    hfPanel($('#hfpanel', el));
     const PROBLEMS = { no_token: 'The server has no Meta system token yet (META_SYSTEM_TOKEN).', not_shared: 'The ad account is not shared with youradds yet, or the ID is wrong.', page_not_shared: 'The Page is not shared with youradds yet, or the ID is wrong.', restricted: 'The ad account is not active (restricted or disabled).', no_payment: 'The ad account has no payment method.' };
     const metaPanel = async id => {
       const box = $('#metapanel', el), st = await api(`/staff/accounts/${id}/partner`);
@@ -1103,6 +1146,33 @@ function showAuth() {
   render(mode);
 }
 
+// Staff: balance of the Higgsfield account youradds pays with, and its low-balance alert
+async function hfPanel(box) {
+  let a; try { a = (await api('/staff/alerts')).higgsfield; } catch { return; }
+  if (!a.active) { box.innerHTML = ''; return; }
+  const est = a.estimated_usd;
+  box.innerHTML = `<div class="card"><h3>${t('Higgsfield account (youradds key)')}</h3>
+    <p>${est == null ? t('Enter the current balance so youradds can warn you before it runs out.') : t('Estimated balance: ${b} (alert below ${m})', { b: est.toFixed(2), m: a.threshold_usd })}</p>
+    ${a.alert ? `<p class="st-warn">${esc(a.alert.reason)}</p>` : ''}
+    <form class="stack" data-hf><label>${t('Current balance (USD)')}<input name="usd" type="number" min="0" step="0.01" required></label><button class="pri">${t('Save balance')}</button></form></div>`;
+  $('[data-hf]', box).onsubmit = async e => { e.preventDefault(); try { await api('/staff/higgsfield-balance', { method: 'POST', body: { usd: Number(e.target.usd.value) } }); hfPanel(box); } catch (x) { alert(x.message); } };
+}
+
+// Banners: trial / plan status for everyone, Higgsfield low balance for staff
+async function planBanners(me) {
+  document.querySelectorAll('.plan-banner').forEach(b => b.remove());
+  const add = (html, href) => { const d = document.createElement('div'); d.className = 'plan-banner'; d.innerHTML = `<span>${html}</span> <a href="${href}">${t('Open')}</a>`; document.body.prepend(d); };
+  try {
+    if (!me.acting_as) {
+      const b = await api('/billing');
+      if (b.plan === 'vencida') add(t('Your free trial has ended. Choose a plan to keep creating.'), '#plan');
+      else if (b.plan === 'prueba' && b.trial_days_left <= 5) add(t('Free trial: {n} day(s) left', { n: b.trial_days_left }), '#plan');
+      else if (b.status === 'past_due') add(t('Payment failed. Update your payment method.'), '#plan');
+    }
+    if (me.is_staff && !me.acting_as) { const a = (await api('/staff/alerts')).higgsfield; if (a.alert) add(esc(a.alert.reason), '#staff'); }
+  } catch {}
+}
+
 async function boot() {
   let me;
   try { await auth.init(); if (!await auth.token()) return showAuth(); me = await api('/auth/me').catch(async e => { if (!actingAs()) throw e; setActingAs(null); return api('/auth/me'); }); }
@@ -1122,6 +1192,7 @@ async function boot() {
   if (appPath.startsWith('/sign-') || appPath === '/forgot-password') location.replace(L('/'));
   document.body.classList.remove('anon');
   syncProfileIdentity(auth.clerk?.user, me);
+  planBanners(me);
   route();
   return me;
 }
@@ -1203,8 +1274,8 @@ async function loadApprovals() {
 
 async function route() {
   loadApprovals();
-  let name = (location.hash.slice(1) || 'dashboard');
-  if (!brandCache && !['brand', 'connections', 'profile', 'staff'].includes(name)) { name = 'brand'; history.replaceState(null, '', '#brand'); }   // first step for every account
+  let name = (location.hash.slice(1).split('?')[0] || 'dashboard');
+  if (!brandCache && !['brand', 'connections', 'profile', 'staff', 'plan'].includes(name)) { name = 'brand'; history.replaceState(null, '', '#brand'); }   // first step for every account
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + name));
   const el = $('#view'); el.onclick = null; el.innerHTML = '<p class="muted">Loading…</p>';
   try { await (views[name] || views.dashboard)(el); el.querySelectorAll('select[name=language]').forEach(sel => { if ([...sel.options].some(o => o.value === lang)) sel.value = lang; }); }

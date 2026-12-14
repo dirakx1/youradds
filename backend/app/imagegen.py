@@ -49,10 +49,13 @@ def _body(prompt: str, ratio: str) -> dict:
     return MODELS[_model()](prompt, ratio, env("HIGGSFIELD_RESOLUTION") or "1k")
 
 
-def _check(r: httpx.Response):
+def _check(r: httpx.Response, key: str = ""):
     if r.status_code in (401, 403):
         raise ImageGenError("Higgsfield rejected the API key (expected ID:SECRET - check the key in Connections)")
     if r.status_code == 402 or (r.status_code == 400 and "balance" in r.text.lower()):
+        if key:
+            from . import hfwatch       # alerts staff when it is youradds' own account that ran out
+            hfwatch.note_low_balance(key)
         raise ImageGenError("Higgsfield balance too low - top up your API balance")
     if r.status_code >= 400:
         raise ImageGenError(f"Higgsfield error {r.status_code}: {r.text[:200]}")
@@ -82,7 +85,7 @@ def submit(path: str, body: dict, key: str) -> dict:
     h = {"Authorization": _auth(key), "Idempotency-Key": str(uuid.uuid4())}
     try:
         r = httpx.post(f"{BASE}/{path}", json=body, headers=h, timeout=30)
-        _check(r)
+        _check(r, key)
         d = r.json()
         for k in ("status_url", "cancel_url"):
             if d.get(k) and not d[k].startswith(BASE + "/"):
@@ -111,7 +114,7 @@ def wait(status_url: str, timeout: int, key: str, interval: float = 2, on_status
     while time.time() < deadline:
         try:
             s = httpx.get(status_url, headers={"Authorization": _auth(key)}, timeout=30)
-            _check(s)
+            _check(s, key)
             errors = 0
         except httpx.HTTPError:
             errors += 1

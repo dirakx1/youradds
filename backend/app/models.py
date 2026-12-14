@@ -3,6 +3,7 @@ from sqlalchemy import BigInteger, Boolean, CheckConstraint, Double, ForeignKey,
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 SCHEMA = "yourads"
+TRIAL_END = text("to_char((CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + interval '14 days', 'YYYY-MM-DD HH24:MI:SS')")
 UTC_NOW = text("to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')")
 
 
@@ -14,13 +15,21 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (UniqueConstraint("email", name="uq_users_email"),
                       UniqueConstraint("clerk_user_id", name="uq_users_clerk_user_id"),
-                      UniqueConstraint("webhook_key", name="uq_users_webhook_key"), {"schema": SCHEMA})
+                      UniqueConstraint("webhook_key", name="uq_users_webhook_key"),
+                      Index("ix_users_stripe_subscription_id", "stripe_subscription_id"),
+                      Index("ix_users_stripe_customer_id", "stripe_customer_id"), {"schema": SCHEMA})
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
     email: Mapped[str] = mapped_column(Text, nullable=False)
     name: Mapped[str | None] = mapped_column(Text)
     password_hash: Mapped[str | None] = mapped_column(Text)
     clerk_user_id: Mapped[str | None] = mapped_column(Text)
     webhook_key: Mapped[str] = mapped_column(Text, nullable=False)
+    plan: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'prueba'"))   # subscription plan (app/plans.py); set by youradds staff
+    trial_ends_at: Mapped[str | None] = mapped_column(Text, server_default=TRIAL_END)               # free trial: 14 days from sign-up
+    stripe_customer_id: Mapped[str | None] = mapped_column(Text)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(Text)
+    plan_status: Mapped[str | None] = mapped_column(Text)                                          # Stripe status: active, past_due, canceled
+    plan_period_end: Mapped[str | None] = mapped_column(Text)                                      # current paid period ends (UTC)
     mode: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'self'"))   # 'self' or 'managed' (set by youradds staff)
     activity_notified_id: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))   # last audit row the client was emailed about
     managed_requested_at: Mapped[str | None] = mapped_column(Text)                                  # the client asked youradds to manage their ads
@@ -230,3 +239,41 @@ class Setting(Base):
     __table_args__ = {"schema": SCHEMA}
     key: Mapped[str] = mapped_column(Text, primary_key=True)
     value: Mapped[str | None] = mapped_column(Text)
+
+
+class UsageEvent(Base):
+    """Monthly allowance ledger for what youradds pays for (Higgsfield on the server key). Positive = reserved,
+    negative = refunded after a failed generation. The month's usage is the sum for the user and period."""
+    __tablename__ = "usage_events"
+    __table_args__ = (Index("ix_usage_events_user_period", "user_id", "period"), Index("ix_usage_events_ref", "ref"),
+                      {"schema": SCHEMA})
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)          # video_s | scene | bg
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    period: Mapped[str] = mapped_column(Text, nullable=False)        # 'YYYY-MM' (UTC)
+    ref: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text, server_default=UTC_NOW)
+
+
+class CreditGrant(Base):
+    """Prepaid top-up packs: allowance that does not reset monthly. `ref` (the payment) is unique so a replayed
+    webhook cannot credit twice. Used amount is the sum of the user's `pack:<kind>` usage events."""
+    __tablename__ = "credit_grants"
+    __table_args__ = (UniqueConstraint("ref", name="uq_credit_grants_ref"), Index("ix_credit_grants_user", "user_id"),
+                      {"schema": SCHEMA})
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey(f"{SCHEMA}.users.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    ref: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str | None] = mapped_column(Text, server_default=UTC_NOW)
+
+
+class BillingEvent(Base):
+    """Stripe webhook events already processed (event id), so redelivery is harmless."""
+    __tablename__ = "billing_events"
+    __table_args__ = {"schema": SCHEMA}
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    type: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[str | None] = mapped_column(Text, server_default=UTC_NOW)

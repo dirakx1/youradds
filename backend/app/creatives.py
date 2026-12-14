@@ -11,7 +11,7 @@ from sqlalchemy import delete as sa_delete, select, update
 from PIL import Image, UnidentifiedImageError
 
 from concurrent.futures import ThreadPoolExecutor
-from . import ai, brand, creds, imagegen, productscene
+from . import ai, brand, creds, imagegen, plans, productscene
 from .auth import current_user
 from .config import CREATIVES_DIR, env
 from .db import session_scope
@@ -76,7 +76,7 @@ def options(user: dict = Depends(current_user)):
     return {"formats": {p: {k: list(v) for k, v in f.items()} for p, f in FORMATS.items()},
             "themes": list(THEMES), "languages": LANGS, "scene_available": imagegen.available(creds.higgsfield_key(user["id"])),
             "scene_cost_cap_usd": _cap(), "product_scene_styles": list(productscene.STYLES),
-            "product_scene_cap_usd": productscene.cap()}
+            "product_scene_cap_usd": productscene.cap(), "allowance": plans.summary(user["id"])}
 
 
 def _cap() -> float:
@@ -128,7 +128,7 @@ def make_scenes(body: "GenIn", ratios: set[str], key: str):
     return scenes, round(spent, 4), warnings, prompt
 
 
-@router.post("/generate")
+@router.post("/generate", dependencies=[Depends(plans.require_active)])
 def generate(body: GenIn, user: dict = Depends(current_user)):
     bad = [p for p in body.platforms if p not in FORMATS]
     if bad:
@@ -149,7 +149,18 @@ def generate(body: GenIn, user: dict = Depends(current_user)):
         if not imagegen.available(key):
             raise HTTPException(400, "Scene backgrounds need your Higgsfield API key (Connections page)")
         ratios = {imagegen.nearest_ratio(*size) for p in set(body.platforms) for size in FORMATS[p].values()}
-        scenes, spent, warnings, sprompt = make_scenes(body, ratios, key)
+        ref = f"bg:{uuid.uuid4().hex}"
+        metered = plans.metered(user["id"])
+        if metered:
+            plans.reserve(user["id"], "bg", len(ratios), ref)
+        try:
+            scenes, spent, warnings, sprompt = make_scenes(body, ratios, key)
+        except Exception:
+            if metered:
+                plans.refund(user["id"], "bg", ref)
+            raise
+        if metered:      # background images that failed fall back to a gradient and do not count
+            plans.refund(user["id"], "bg", ref, len(ratios) - len(scenes))
     pscenes = {}
     if body.product_scene:
         if product is None:
@@ -163,7 +174,18 @@ def generate(body: GenIn, user: dict = Depends(current_user)):
         pratios = {imagegen.nearest_ratio(*size) for p in set(body.platforms) for size in FORMATS[p].values()
                    if size[0] / size[1] <= 1.4}
         if pratios:
-            pscenes, pspent, pwarn = productscene.make(product, body.product, body.product_scene_style, pratios, pkey)
+            pref = f"scene:{uuid.uuid4().hex}"
+            pmetered = plans.metered(user["id"])
+            if pmetered:
+                plans.reserve(user["id"], "scene", len(pratios), pref)
+            try:
+                pscenes, pspent, pwarn = productscene.make(product, body.product, body.product_scene_style, pratios, pkey)
+            except Exception:
+                if pmetered:
+                    plans.refund(user["id"], "scene", pref)
+                raise
+            if pmetered:
+                plans.refund(user["id"], "scene", pref, len(pratios) - len(pscenes))
             spent = round(spent + pspent, 4)
             warnings += pwarn
     out = []

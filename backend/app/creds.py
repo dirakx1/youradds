@@ -179,14 +179,27 @@ def connected(user_id: int, service: str) -> bool:
     return bool(v) and all(v.get(f["name"]) for f in SERVICES[service]["fields"] if f.get("required"))
 
 
-def higgsfield_key(user_id: int) -> str:
-    """The user's own key; the server's key only if the operator explicitly opted in to sharing it."""
-    k = get(user_id, "higgsfield").get("api_key", "")
-    if not k and SHARED_HIGGSFIELD:
-        k = env("HIGGSFIELD_API_KEY")
-        if k and ":" not in k and env("HIGGSFIELD_API_SECRET"):
-            k = f"{k}:{env('HIGGSFIELD_API_SECRET')}"
+def higgsfield_source(user_id: int) -> str:
+    """'own' (the user's key), 'shared' (the server's key, only if the operator opted in) or '' (none)."""
+    if ":" in get(user_id, "higgsfield").get("api_key", ""):
+        return "own"
+    return "shared" if SHARED_HIGGSFIELD and _server_higgsfield_key() else ""
+
+
+def _server_higgsfield_key() -> str:
+    k = env("HIGGSFIELD_API_KEY")
+    if k and ":" not in k and env("HIGGSFIELD_API_SECRET"):
+        k = f"{k}:{env('HIGGSFIELD_API_SECRET')}"
     return k if ":" in k else ""
+
+
+def higgsfield_key(user_id: int) -> str:
+    """The user's own key; the server's key only if the operator explicitly opted in to sharing it.
+    Server-key use is metered per plan (app/plans.py)."""
+    k = get(user_id, "higgsfield").get("api_key", "")
+    if ":" in k:
+        return k
+    return _server_higgsfield_key() if SHARED_HIGGSFIELD else ""
 
 
 def _mask(v: str) -> str:

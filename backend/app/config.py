@@ -55,6 +55,7 @@ def clerk_frontend_api() -> str:
         raise RuntimeError("Clerk publishable key is invalid")
     return "https://" + host
 # Server-wide Higgsfield key is NOT used for users unless explicitly enabled (it would spend the owner's money).
+# When enabled, its use is limited per plan and month (app/plans.py).
 SHARED_HIGGSFIELD = os.getenv("SHARED_HIGGSFIELD", "").lower() in ("1", "true", "yes")
 SECRET_KEY_FILE = Path(os.getenv("YOURADS_SECRET_KEY_FILE", str(Path(__file__).resolve().parents[1] / "data" / ".secret_key")))
 

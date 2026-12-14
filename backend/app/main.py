@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
 
-from . import ai, approvals, auth, brand, config, creds, managed, notify, partner
+from . import ai, approvals, auth, billing, brand, config, creds, hfwatch, managed, notify, partner, plans
 from .auth import current_user
 from .config import PLATFORMS, validate_clerk_config
 from .db import check_database_revision, dispose_engine, engine, session_scope
@@ -29,10 +29,11 @@ async def lifespan(app):
     followups = asyncio.create_task(whatsapp.followup_loop())
     results = asyncio.create_task(insights.sync_loop())
     digests = asyncio.create_task(notify.digest_loop())
+    watch = asyncio.create_task(hfwatch.loop())
     try:
         yield
     finally:
-        for task in (followups, results, digests):
+        for task in (followups, results, digests, watch):
             task.cancel()
             try:
                 await task
@@ -48,6 +49,11 @@ app.include_router(approvals.router)
 app.include_router(partner.router)
 app.include_router(managed.router)
 app.include_router(managed.staff_router)
+app.include_router(plans.router)
+app.include_router(plans.staff_router)
+app.include_router(billing.router)
+app.include_router(billing.public)
+app.include_router(hfwatch.router)
 app.include_router(creds.router)
 app.include_router(oauth_meta.public)
 app.include_router(oauth_meta.router)
@@ -179,7 +185,7 @@ def list_campaigns(days: int = 7, user: dict = Depends(current_user)):
     return _campaigns(user["id"], days)
 
 
-@app.post("/api/campaigns/plan")
+@app.post("/api/campaigns/plan", dependencies=[Depends(plans.require_active)])
 def plan_campaigns(body: GoalIn, user: dict = Depends(current_user)):
     """Preview only: the campaign structure for a goal. Nothing is created until the client posts each campaign."""
     b = brand.fill(user["id"], body, kind="copy")
@@ -305,7 +311,7 @@ def clear_demo(user: dict = Depends(current_user)):
     return {"removed": removed}
 
 
-@app.post("/api/ai/copy")
+@app.post("/api/ai/copy", dependencies=[Depends(plans.require_active)])
 def ai_copy(body: CopyIn, user: dict = Depends(current_user)):
     b = brand.fill(user["id"], body, kind="copy")
     if body.language not in creatives.LANGS:
@@ -346,7 +352,7 @@ def apply(body: ApplyIn, user: dict = Depends(current_user)):
     return {"ok": not err, "sync_error": err}
 
 
-@app.post("/api/chat")
+@app.post("/api/chat", dependencies=[Depends(plans.require_active)])
 def chat(body: ChatIn, user: dict = Depends(current_user)):
     campaigns = _campaigns(user["id"], 7)
     totals = {k: sum(c[k] for c in campaigns) for k in ("spend", "revenue")}
