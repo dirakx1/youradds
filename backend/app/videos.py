@@ -12,11 +12,11 @@ from typing import Optional
 
 import imageio_ffmpeg
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete as sa_delete, select, update
 
-from . import ai, brand, creds, imagegen, plans, productscene
+from . import ai, brand, creds, imagegen, plans, productscene, storage
 from .auth import current_user
 from .config import CREATIVES_DIR, env
 from .creatives import LANGS, _decode_image
@@ -251,7 +251,6 @@ def run_job(ids):
         rows = [_video_dict(r) for r in session.scalars(select(Video).where(Video.id.in_(ids))).all()]
     if not rows:
         return
-    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
     params = json.loads(rows[0]["params"])
     key = creds.higgsfield_key(rows[0]["user_id"])
     body = VidIn(**{k: v for k, v in params.items() if k not in ("prompt", "subject", "metered")})
@@ -313,7 +312,9 @@ def run_job(ids):
                 _set([r["id"]], status="compositing")
                 copy = copies[r["platform"]]
                 fname = f"{uuid.uuid4().hex}.mp4"
-                _composite(results[r["ratio"]], overlays[r["id"]], VIDEO_DIR / fname, r["width"], r["height"], body.duration)
+                out = tmp / fname
+                _composite(results[r["ratio"]], overlays[r["id"]], out, r["width"], r["height"], body.duration)
+                storage.save(out, fname, VIDEO_DIR)      # S3 when VIDEO_BUCKET is set, else the local disk
                 _set([r["id"]], status="done", file=fname, headline=copy["headline"], cta=copy.get("cta", ""),
                      error=None)
                 delivered.add(r["ratio"])
@@ -400,10 +401,15 @@ def video_file(vid: int, download: bool = False, user: dict = Depends(current_us
     with session_scope() as session:
         r = session.execute(select(Video.file, Video.platform, Video.format)
                             .where(Video.id == vid, Video.user_id == user["id"], Video.status == "done")).mappings().one_or_none()
-    if not r or not (VIDEO_DIR / r["file"]).is_file():
+    if not r:
         raise HTTPException(404, "video not found")
-    return FileResponse(VIDEO_DIR / r["file"], media_type="video/mp4",
-                        filename=f"{r['platform']}-{r['format']}-{vid}.mp4" if download else None)
+    label = f"{r['platform']}-{r['format']}-{vid}.mp4" if download else None
+    if storage.in_s3(r["file"]):       # private bucket: the owner gets a short-lived link, the bytes come from S3
+        return RedirectResponse(storage.url(r["file"], label), status_code=302,
+                                headers={"Cache-Control": "private, no-store"})
+    if not (VIDEO_DIR / r["file"]).is_file():      # not in S3: videos made before the move are still on the local disk
+        raise HTTPException(404, "video not found")
+    return FileResponse(VIDEO_DIR / r["file"], media_type="video/mp4", filename=label)
 
 
 @router.delete("/{vid}", status_code=204)
@@ -412,4 +418,4 @@ def delete(vid: int, user: dict = Depends(current_user)):
         r = session.execute(select(Video.file).where(Video.id == vid, Video.user_id == user["id"])).scalar_one_or_none()
         session.execute(sa_delete(Video).where(Video.id == vid, Video.user_id == user["id"]))
     if r:
-        (VIDEO_DIR / r).unlink(missing_ok=True)
+        storage.delete(r, VIDEO_DIR)

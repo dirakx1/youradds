@@ -16,3 +16,4 @@ opencv-python-headless>=4.8
 numpy>=1.24
 cryptography
 clerk-backend-api>=7,<8
+boto3>=1.34                      # S3 storage for finished videos (only used when VIDEO_BUCKET is set)
