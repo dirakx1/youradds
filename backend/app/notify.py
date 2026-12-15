@@ -18,7 +18,7 @@ def _base() -> str:
 
 
 def _body(es: str, en: str) -> str:
-    return (f"{es}\n\n— — —\n\n{en}\n\n--\nyouradds · KubeAI LLC · contact@youradds.co\n"
+    return (f"{es}\n\n— — —\n\n{en}\n\n--\nyouradds · Kube.ai LLC · contact@youradds.co\n"
             "Recibes este correo porque tu cuenta está administrada por youradds. / You receive this because youradds manages your account.")
 
 

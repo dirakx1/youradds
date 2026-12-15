@@ -369,10 +369,10 @@ class ManagedRequestTests(ManagedBase):
 
     def test_the_state_shows_what_to_share_and_whether_access_is_connected(self):
         from app import creds
-        with patch.dict(os.environ, {"YOURADS_BUSINESS_ID": "1234567890", "YOURADS_BUSINESS_NAME": "KubeAI LLC"}):
+        with patch.dict(os.environ, {"YOURADS_BUSINESS_ID": "1234567890", "YOURADS_BUSINESS_NAME": "Kube.ai LLC"}):
             self.use("user_two")
             s = self.client.get("/api/managed/state").json()
-            self.assertEqual((s["business_id"], s["business_name"], s["partner"]), ("1234567890", "KubeAI LLC", False))
+            self.assertEqual((s["business_id"], s["business_name"], s["partner"]), ("1234567890", "Kube.ai LLC", False))
             creds.save_partner(self.customer, "act_9", "5")
             self.assertTrue(self.client.get("/api/managed/state").json()["partner"])
 

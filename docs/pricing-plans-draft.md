@@ -7,7 +7,7 @@
 1. **Video and scenes are included in the plans and paid by youradds (owner decision, 2026-12-08).** The customer does not need a Higgsfield account or key. Monthly quotas per plan (section 5) are enforced in code, and extra clips are sold as top-up packs. Margin at full use is 55 to 73%, at typical use 84 to 91%. Open items: Higgsfield's terms on commercial use and resale are unconfirmed (see `docs/higgsfield-marketing-studio-findings.md`), our account needs a prepaid balance, and the app currently only uses the user's own key (the server key, `config.py` line 57, must be enabled in code).
 2. **Two Claude models.** Sonnet 5.5 for copy, the Copiloto, the Optimizador and plans. Haiku 5.5 for the small checks (image quality check, person/animal detection) and WhatsApp replies, after a quality test. This cuts Claude cost 40 to 60% on the heavy plans.
 3. **Hard monthly limits per plan**, shown in the app. Without limits the WhatsApp bot (the biggest Claude cost) has no ceiling.
-4. **Prices in COP, quoted with IVA included.** All margins below are after 19% IVA and about 4% payment fees. **[CONFIRM with the accountant: IVA treatment, KubeAI LLC invoicing, gateway fees.]**
+4. **Prices in COP, quoted with IVA included.** All margins below are after 19% IVA and about 4% payment fees. **[CONFIRM with the accountant: IVA treatment, Kube.ai LLC invoicing, gateway fees.]**
 
 ## 2. Unit costs
 

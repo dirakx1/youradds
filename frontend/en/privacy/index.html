@@ -19,9 +19,9 @@
   <main class="legal-page">
     <a class="legal-brand" href="/en/">your<span>adds</span></a>
     <h1>Privacy Policy</h1>
-    <p class="muted">Last updated: October 31, 2026</p>
+    <p class="muted">Last updated: December 15, 2026</p>
     <h2>1. Who is responsible</h2>
-    <p><strong>KubeAI LLC</strong> operates youradds and is responsible for personal information handled through the Service. Contact us at <a href="mailto:contact@youradds.co">contact@youradds.co</a> or <strong>8325 Northeast 2nd Avenue, Suite 349, Miami, FL 33138, USA</strong> with privacy questions or requests.</p>
+    <p><strong>Kube.ai LLC</strong> operates youradds and is responsible for personal information handled through the Service. Contact us at <a href="mailto:contact@youradds.co">contact@youradds.co</a> or <strong>8325 Northeast 2nd Avenue, Suite 349, Miami, FL 33138, USA</strong> with privacy questions or requests.</p>
 
     <h2>2. Information we handle</h2>
     <ul>
@@ -29,7 +29,7 @@
       <li><strong>Campaign and creative information:</strong> campaign names and settings, performance metrics, product details, prompts, generated copy and media, and files you upload.</li>
       <li><strong>Connected-service information:</strong> advertising and messaging platform credentials or identifiers you choose to save, and provider responses needed to perform requested actions. Stored platform credentials are encrypted in the application database.</li>
       <li><strong>Leads and messages:</strong> contact details, referral information, message content, opt-out status, and sales details that you or your connected messaging provider submit.</li>
-      <li><strong>Technical information:</strong> information needed to operate authentication, requests, security, and error handling. The exact server logs and retention depend on the operator’s hosting configuration.</li>
+      <li><strong>Technical information:</strong> information needed to operate authentication, requests, security, and error handling. Server logs are kept for at most 90 days.</li>
     </ul>
 
     <h2>3. How information is used</h2>
@@ -43,7 +43,16 @@
     <p>Application records are stored in the configured PostgreSQL database. Connected platform credentials are encrypted before storage. Authentication is provided by Clerk. We use access controls intended to limit account data to the relevant signed-in user and take reasonable measures to protect information. No method of storage or transmission is completely secure.</p>
 
     <h2>6. Retention and deletion</h2>
-    <p>Information is kept while needed to provide the Service, maintain account records, meet legal obligations, resolve disputes, and protect the Service. Exact retention periods for the database, server logs, media files, provider systems, and backups depend on the operator’s deployment and backup schedule. The Service does not currently provide an in-app account deletion control. To request access, correction, or deletion, see <a href="/en/data-deletion/">how to delete your data</a> or contact <a href="mailto:contact@youradds.co">contact@youradds.co</a>. We may need to retain some information where law permits or requires it.</p>
+    <p>We keep information only as long as we need it for the purposes above. In practice:</p>
+    <ul>
+      <li><strong>Account, campaign, creative, lead and message data:</strong> kept while your account is open. When you ask us to delete your account or data, we delete it within 30 days of verifying your request and confirm by email.</li>
+      <li><strong>Meta, TikTok, Google Ads and WhatsApp connections:</strong> the saved credentials and access tokens are removed when you disconnect in youradds, or when you remove youradds in Meta (Meta notifies us). Imported campaign history is deleted when you ask us to delete your data, as above.</li>
+      <li><strong>Generated images and videos:</strong> kept until you delete them or we delete your account.</li>
+      <li><strong>Server logs:</strong> kept for at most 90 days.</li>
+      <li><strong>Backups:</strong> backups kept by our database provider are rotated out on the provider’s schedule and are not used to restore data you asked us to delete.</li>
+      <li><strong>Billing and legal records:</strong> kept for as long as tax, accounting or other laws require, even after your account is deleted.</li>
+    </ul>
+    <p>The Service does not currently provide an in-app account deletion button. To request access, correction, or deletion, see <a href="/en/data-deletion/">how to delete your data</a> or contact <a href="mailto:contact@youradds.co">contact@youradds.co</a>. We may need to keep some information where law permits or requires it, and we will tell you what and why.</p>
 
     <h2>7. Cookies and local storage</h2>
     <p>Clerk uses cookies and similar browser storage to maintain and secure your sign-in session and complete authentication flows. We also store a simple cookie with your language preference. The application does not currently use advertising cookies or a third-party analytics SDK. Your browser and connected providers may have their own storage and privacy settings.</p>

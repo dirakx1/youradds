@@ -28,7 +28,7 @@
 
 *Last updated: [date]*
 
-These Managed Service Terms ("Managed Terms") apply when you ask youradds to manage your advertising for you (the "Managed Service"). They add to our Terms of Service and Privacy Policy. If they conflict, these Managed Terms win for the Managed Service. The Managed Service is provided by KubeAI LLC ("we," "us," "our").
+These Managed Service Terms ("Managed Terms") apply when you ask youradds to manage your advertising for you (the "Managed Service"). They add to our Terms of Service and Privacy Policy. If they conflict, these Managed Terms win for the Managed Service. The Managed Service is provided by Kube.ai LLC ("we," "us," "our").
 
 ### 1. What the Managed Service is
 Our team uses youradds to prepare and run advertising campaigns for your business: planning campaigns, writing and designing ads, choosing audiences and budgets to propose, publishing campaigns to your ad account, and suggesting or making optimisations. The Managed Service starts when we mark your account as managed and ends as described in section 10.
@@ -70,13 +70,13 @@ Advertising results depend on many things we do not control, including the marke
 We process your data as described in our Privacy Policy. Staff can see your campaigns and results while the Managed Service lasts. We keep the record of what staff did in your account for [24] months after it ends. The credential we use for client ad accounts is stored in our server secrets, never in your account, and you cannot see it or use it. You can ask for data deletion at any time (see our data deletion page).
 
 ### 12. Liability
-To the extent permitted by law, KubeAI LLC will not be liable for indirect, incidental, special or consequential losses, lost profits, or decisions and actions of Meta or other platforms. Advertising spend you approved is your responsibility. Our total liability for claims relating to the Managed Service will not exceed the greater of the fees you paid us for it in the 12 months before the event or USD $100. These limits do not apply where prohibited by law. [LAWYER: review; indemnity.]
+To the extent permitted by law, Kube.ai LLC will not be liable for indirect, incidental, special or consequential losses, lost profits, or decisions and actions of Meta or other platforms. Advertising spend you approved is your responsibility. Our total liability for claims relating to the Managed Service will not exceed the greater of the fees you paid us for it in the 12 months before the event or USD $100. These limits do not apply where prohibited by law. [LAWYER: review; indemnity.]
 
 ### 13. Changes
 We may update these Managed Terms. We will post the new version, change the date above, and email you about material changes. If you do not agree, you can end the Managed Service under section 10.
 
 ### 14. Law and contact
-These Managed Terms are governed by the laws of the United States of America, without regard to conflict-of-law rules, subject to any mandatory consumer protections that apply where you live. [LAWYER: confirm.] Contact: contact@youradds.co, KubeAI LLC, 8325 Northeast 2nd Avenue, Suite 349, Miami, FL 33138, USA.
+These Managed Terms are governed by the laws of the United States of America, without regard to conflict-of-law rules, subject to any mandatory consumer protections that apply where you live. [LAWYER: confirm.] Contact: contact@youradds.co, Kube.ai LLC, 8325 Northeast 2nd Avenue, Suite 349, Miami, FL 33138, USA.
 
 ---
 
@@ -86,7 +86,7 @@ These Managed Terms are governed by the laws of the United States of America, wi
 
 *Última actualización: [fecha]*
 
-Estos Términos del Servicio Administrado ("Términos Administrados") se aplican cuando le pides a youradds que administre tu publicidad (el "Servicio Administrado"). Se suman a nuestros Términos de Servicio y a la Política de Privacidad. Si hay un conflicto, estos Términos Administrados prevalecen para el Servicio Administrado. El Servicio Administrado lo presta KubeAI LLC ("nosotros").
+Estos Términos del Servicio Administrado ("Términos Administrados") se aplican cuando le pides a youradds que administre tu publicidad (el "Servicio Administrado"). Se suman a nuestros Términos de Servicio y a la Política de Privacidad. Si hay un conflicto, estos Términos Administrados prevalecen para el Servicio Administrado. El Servicio Administrado lo presta Kube.ai LLC ("nosotros").
 
 ### 1. Qué es el Servicio Administrado
 Nuestro equipo usa youradds para preparar y manejar campañas de publicidad de tu negocio: planear campañas, escribir y diseñar anuncios, proponer públicos y presupuestos, publicar campañas en tu cuenta publicitaria y sugerir o hacer optimizaciones. El Servicio Administrado empieza cuando marcamos tu cuenta como administrada y termina como se explica en la sección 10.
@@ -128,10 +128,10 @@ Los resultados de la publicidad dependen de muchos factores que no controlamos, 
 Tratamos tus datos como se describe en nuestra Política de Privacidad. Nuestro equipo puede ver tus campañas y resultados mientras dure el Servicio Administrado. Conservamos el registro de lo que hizo el equipo en tu cuenta durante [24] meses después de que termine. La credencial que usamos para las cuentas publicitarias de clientes se guarda en los secretos de nuestro servidor, nunca en tu cuenta, y tú no puedes verla ni usarla. Puedes pedir la eliminación de tus datos en cualquier momento (consulta nuestra página de eliminación de datos).
 
 ### 12. Responsabilidad
-En la medida permitida por la ley, KubeAI LLC no será responsable de pérdidas indirectas, incidentales, especiales o consecuentes, de lucro cesante, ni de decisiones y acciones de Meta u otras plataformas. La inversión publicitaria que aprobaste es tu responsabilidad. Nuestra responsabilidad total por reclamaciones relacionadas con el Servicio Administrado no superará el mayor valor entre las tarifas que nos pagaste por él en los 12 meses anteriores al hecho o USD $100. Estos límites no se aplican donde la ley lo prohíba. [ABOGADO: revisar; indemnización.]
+En la medida permitida por la ley, Kube.ai LLC no será responsable de pérdidas indirectas, incidentales, especiales o consecuentes, de lucro cesante, ni de decisiones y acciones de Meta u otras plataformas. La inversión publicitaria que aprobaste es tu responsabilidad. Nuestra responsabilidad total por reclamaciones relacionadas con el Servicio Administrado no superará el mayor valor entre las tarifas que nos pagaste por él en los 12 meses anteriores al hecho o USD $100. Estos límites no se aplican donde la ley lo prohíba. [ABOGADO: revisar; indemnización.]
 
 ### 13. Cambios
 Podemos actualizar estos Términos Administrados. Publicaremos la nueva versión, cambiaremos la fecha de arriba y te avisaremos por correo de los cambios importantes. Si no estás de acuerdo, puedes terminar el Servicio Administrado según la sección 10.
 
 ### 14. Ley aplicable y contacto
-Estos Términos Administrados se rigen por las leyes de los Estados Unidos de América, sin tener en cuenta sus normas sobre conflicto de leyes, sin perjuicio de las protecciones obligatorias al consumidor que apliquen donde vives. [ABOGADO: confirmar.] Contacto: contact@youradds.co, KubeAI LLC, 8325 Northeast 2nd Avenue, Suite 349, Miami, FL 33138, USA.
+Estos Términos Administrados se rigen por las leyes de los Estados Unidos de América, sin tener en cuenta sus normas sobre conflicto de leyes, sin perjuicio de las protecciones obligatorias al consumidor que apliquen donde vives. [ABOGADO: confirmar.] Contacto: contact@youradds.co, Kube.ai LLC, 8325 Northeast 2nd Avenue, Suite 349, Miami, FL 33138, USA.
