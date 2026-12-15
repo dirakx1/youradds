@@ -1,5 +1,5 @@
-import { auth } from './auth.js?v=brand-35';
-import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-35';
+import { auth } from './auth.js?v=brand-36';
+import { t, L, lang, locale, appPath, startI18n } from './i18n.js?v=brand-36';
 
 const authPollers = new Set();
 
@@ -579,38 +579,55 @@ const views = {
       <button class="pri" id="go-creatives">${t('Create my first creatives')}</button> <button id="edit">${t('Edit my brand')}</button></div>`;
     const step = i => {
       const q = interview[i], last = i === interview.length - 1;
+      const qText = lang === 'en' && q.question_en ? q.question_en : q.question, qHint = lang === 'en' && q.hint_en != null ? q.hint_en : q.hint;
+      const qWhy = lang === 'en' && q.why_en ? q.why_en : q.why;
       const isPalette = q.field === 'palette';
       const cols = isPalette ? [...(state.palette || [])].slice(0, 3) : [];
       const field = isPalette
-        ? `<div><b>${esc(q.question)}</b><div id="pal" class="pal"></div></div>`
-        : `<label><b>${esc(q.question)}</b>
-            <textarea name="a" rows="${['products', 'reviews', 'story'].includes(q.field) ? 6 : 3}" placeholder="${esc(q.hint)}">${esc(val(q.field))}</textarea></label>`;
+        ? `<div><b>${esc(qText)}</b><p class="muted why">${t('Why we ask')}: ${esc(qWhy)}</p><div id="pal" class="pal"></div></div>`
+        : `<label><b>${esc(qText)}</b><span class="muted why" style="display:block;font-weight:400">${t('Why we ask')}: ${esc(qWhy)}</span>
+            <textarea name="a" rows="${['products', 'reviews', 'story'].includes(q.field) ? 6 : 3}" placeholder="${esc(qHint)}">${esc(val(q.field))}</textarea></label>`;
       el.innerHTML = `<h2>${t('My brand')} <span class="muted">· ${i + 1}/${interview.length}</span></h2>
         <div class="card"><div style="height:6px;background:var(--line);border-radius:3px;margin-bottom:14px"><div style="height:6px;border-radius:3px;background:var(--acc);width:${Math.round((i + 1) / interview.length * 100)}%"></div></div>
           <form id="q" class="stack">${field}
           <div id="err" class="toast"></div>
-          <div style="display:flex;gap:8px">${i ? `<button type="button" id="back">${t('Back')}</button>` : ''}<button class="pri">${last ? t('Finish') : t('Next')}</button></div></form></div>`;
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${i ? `<button type="button" id="back">${t('Back')}</button>` : ''}<button class="pri">${last ? t('Finish') : t('Next')}</button>
+            ${last ? '' : `<button type="button" id="skip">${t('Skip this question')}</button>`}<button type="button" id="later">${t('Save and finish later')}</button></div></form></div>`;
       $('#back', el)?.addEventListener('click', () => step(i - 1));
+      $('#skip', el)?.addEventListener('click', () => step(i + 1));
+      $('#later', el).onclick = () => { collect(); save(); };
       if (isPalette) palettePicker($('#pal', el), cols);
-      $('#q', el).onsubmit = async e => {
-        e.preventDefault();
+      const collect = () => {
         if (isPalette) state.palette = cols.map(c => c.toLowerCase());
-        else { const raw = new FormData(e.target).get('a').trim(); state[q.field] = brandParse[q.field] ? brandParse[q.field](raw) : raw; }
-        if (!last) return step(i + 1);
+        else { const raw = ($('[name=a]', el).value || '').trim(); state[q.field] = brandParse[q.field] ? brandParse[q.field](raw) : raw; }
+      };
+      const save = async () => {
         try {
           const r = await api('/brand', { method: 'PUT', body: Object.fromEntries(['name', 'story', 'tone', 'language', 'currency', 'palette', 'fonts', 'ideal_customer', 'objections', 'limits', 'website', 'whatsapp', 'products', 'reviews'].map(k => [k, state[k] ?? (brandParse[k] ? [] : '')])) });
           Object.assign(state, r);
-          if (!r.completed) { $('#err', el).textContent = t('Add at least your business name, one product and your ideal customer.'); return; }
-          brandCache = r; done();
-        } catch (x) { $('#err', el).textContent = x.message; }
+          if (r.completed) { brandCache = r; return done(); }
+          el.innerHTML = `<h2>${t('My brand')}</h2><div class="card"><p>${t('Saved. Your brand is not active yet: it needs at least your business name, one product and your ideal customer. You can finish it whenever you want.')}</p>
+            <button class="pri" id="resume">${t('Continue setup')}</button> <button id="to-studio">${t('Go to Studio without it')}</button></div>`;
+          $('#resume', el).onclick = () => step(0); $('#to-studio', el).onclick = () => { location.hash = '#studio'; };
+        } catch (x) { const er = $('#err', el); if (er) er.textContent = x.message; }
       };
+      $('#q', el).onsubmit = e => { e.preventDefault(); collect(); last ? save() : step(i + 1); };
     };
     const done = () => {
       el.innerHTML = `<h2>${t('My brand')}</h2>${summary()}`;
       $('#edit', el).onclick = () => step(0);
       $('#go-creatives', el).onclick = () => { location.hash = '#studio'; };
     };
-    saved && saved.completed ? done() : step(0);
+    const intro = () => {
+      el.innerHTML = `<h2>${t('My brand')} <span class="muted">· ${t('optional')}</span></h2><div class="card stack">
+        <p>${t('Answering a few questions about your business lets youradds write ads, videos and WhatsApp replies that sound like you: your name, your products and prices, your customer, your tone and your colors.')}</p>
+        <p>${t('You answer once and it is reused everywhere. Without it everything still works, you just type the product and audience in each form.')}</p>
+        <p class="muted">${t('It takes about 5 minutes. Every question can be skipped and you can edit it later.')}</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="pri" id="start">${t('Start')}</button> <button id="skip-all">${t('Skip for now')}</button></div></div>`;
+      $('#start', el).onclick = () => step(0);
+      $('#skip-all', el).onclick = () => { location.hash = '#dashboard'; };
+    };
+    saved && saved.completed ? done() : (saved ? step(0) : intro());
   },
 
   async studio(el) {
@@ -1275,11 +1292,23 @@ async function loadApprovals() {
 async function route() {
   loadApprovals();
   let name = (location.hash.slice(1).split('?')[0] || 'dashboard');
-  if (!brandCache && !['brand', 'connections', 'profile', 'staff', 'plan'].includes(name)) { name = 'brand'; history.replaceState(null, '', '#brand'); }   // first step for every account
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + name));
   const el = $('#view'); el.onclick = null; el.innerHTML = '<p class="muted">Loading…</p>';
   try { await (views[name] || views.dashboard)(el); el.querySelectorAll('select[name=language]').forEach(sel => { if ([...sel.options].some(o => o.value === lang)) sel.value = lang; }); }
   catch (x) { el.innerHTML = `<p class="toast">${esc(x.message)}</p>`; }
+  brandNudge(name, el);
+}
+/** The brand is optional: until it exists, a small dismissible note explains what it is for. */
+function brandNudge(name, el) {
+  if (brandCache || ['brand', 'connections', 'profile', 'staff', 'plan'].includes(name)) return;
+  let hidden = false; try { hidden = sessionStorage.getItem('brandNudge') === '1'; } catch {}
+  if (hidden) return;
+  const n = document.createElement('div'); n.className = 'card brand-nudge';
+  n.innerHTML = `<p style="margin:0 0 6px"><b>${t('Optional: tell us about your business')}</b></p>
+    <p class="muted" style="margin:0 0 10px">${t('With your brand saved, every ad, video and WhatsApp reply uses your name, products, tone and colors, and you never retype them. You can skip it and fill each form by hand.')}</p>
+    <a href="#brand"><button type="button" class="pri">${t('Set up my brand')}</button></a> <button type="button" id="nudge-x">${t('Not now')}</button>`;
+  el.prepend(n);
+  n.querySelector('#nudge-x').onclick = () => { try { sessionStorage.setItem('brandNudge', '1'); } catch {} n.remove(); };
 }
 addEventListener('hashchange', () => { if (!document.body.classList.contains('anon')) route(); });
 addEventListener('yourads:signed-out', () => {

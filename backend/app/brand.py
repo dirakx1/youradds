@@ -22,19 +22,42 @@ JSON_FIELDS = ("palette", "products", "reviews")
 TEXT_FIELDS = ("name", "story", "tone", "language", "currency", "fonts", "ideal_customer", "objections", "limits",
                "website", "whatsapp")
 
-# The guided interview: (field, Spanish question, hint). The frontend walks these in order and saves as it goes.
+# The guided interview, every step optional. (field, Spanish question, Spanish hint, English question, English hint,
+# Spanish "why we ask", English "why we ask"). The frontend walks these in order and picks the language of the page.
 INTERVIEW = [
-    ("name", "¿Cómo se llama tu negocio o marca?", "Ej.: Café La Montaña"),
-    ("story", "Cuéntame su historia en pocas líneas: ¿quién la creó, por qué y qué la hace distinta?", ""),
-    ("ideal_customer", "¿Quién es tu cliente ideal? Edad, dónde vive, qué le importa.", "Ej.: Mujeres de 25 a 45 en Medellín que quieren café de origen."),
-    ("tone", "¿Cómo le hablas a tus clientes?", "Ej.: cercano, divertido, profesional, elegante."),
-    ("products", "¿Qué vendes? Escribe un producto por línea con precio: nombre | descripción corta | precio", "Ej.: Café 500 g | Grano de origen, tostión media | $38.000"),
-    ("objections", "¿Qué dudas o excusas ponen tus clientes para no comprar?", "Ej.: “Es caro”, “no sé si llega a mi ciudad”."),
-    ("reviews", "¿Qué reseñas reales te han dejado? Una por línea: nombre: comentario. Solo reales, nunca inventadas.", "Puedes dejarlo vacío."),
-    ("limits", "¿Qué nunca debemos decir o mostrar en tus anuncios?", "Ej.: no prometer resultados médicos, no hablar de la competencia."),
-    ("website", "¿Cuál es la página web o tienda en línea de tu negocio?", "Ej.: mitienda.co o https://instagram.com/mitienda. Puedes dejarlo vacío."),
-    ("whatsapp", "¿Cuál es tu número de WhatsApp para atender a tus clientes?", "Ej.: 300 123 4567. Los botones de tus anuncios abrirán este chat si no hay página web."),
-    ("palette", "¿Cuáles son los colores de tu marca? Elige hasta tres con la paleta.", ""),
+    ("name", "¿Cómo se llama tu negocio o marca?", "Ej.: Café La Montaña",
+     "What is your business or brand called?", "E.g.: Mountain Coffee",
+     "Para firmar tus anuncios y textos con tu nombre real.", "So your ads and copy carry your real name."),
+    ("story", "Cuéntame su historia en pocas líneas: ¿quién la creó, por qué y qué la hace distinta?", "",
+     "Tell me its story in a few lines: who started it, why, and what makes it different?", "",
+     "Para que los textos suenen a tu negocio y no a un anuncio genérico.", "So the copy sounds like your business, not a generic ad."),
+    ("ideal_customer", "¿Quién es tu cliente ideal? Edad, dónde vive, qué le importa.", "Ej.: Mujeres de 25 a 45 en Medellín que quieren café de origen.",
+     "Who is your ideal customer? Age, where they live, what they care about.", "E.g.: Women 25 to 45 in Medellín who want single-origin coffee.",
+     "Para dirigir los anuncios a la gente correcta y hablarle con sus palabras.", "To aim the ads at the right people and speak their language."),
+    ("tone", "¿Cómo le hablas a tus clientes?", "Ej.: cercano, divertido, profesional, elegante.",
+     "How do you talk to your customers?", "E.g.: friendly, fun, professional, elegant.",
+     "Para escribir con el mismo tono con el que ya los atiendes.", "To write in the same voice you already use with them."),
+    ("products", "¿Qué vendes? Escribe un producto por línea con precio: nombre | descripción corta | precio", "Ej.: Café 500 g | Grano de origen, tostión media | $38.000",
+     "What do you sell? One product per line with its price: name | short description | price", "E.g.: Coffee 500 g | Single-origin beans, medium roast | $38,000",
+     "Para que cada anuncio promocione un producto real con su precio y no tengas que escribirlo cada vez.", "So each ad promotes a real product with its price, without retyping it every time."),
+    ("objections", "¿Qué dudas o excusas ponen tus clientes para no comprar?", "Ej.: “Es caro”, “no sé si llega a mi ciudad”.",
+     "What doubts or excuses do customers give for not buying?", "E.g.: “It's expensive”, “I don't know if it ships to my city”.",
+     "Para que los anuncios y las respuestas de WhatsApp resuelvan esas dudas de frente.", "So ads and WhatsApp replies answer those doubts head on."),
+    ("reviews", "¿Qué reseñas reales te han dejado? Una por línea: nombre: comentario. Solo reales, nunca inventadas.", "Puedes dejarlo vacío.",
+     "What real reviews have you received? One per line: name: comment. Real ones only, never invented.", "You can leave it empty.",
+     "Para usar opiniones verdaderas como prueba social. Nunca inventamos reseñas.", "To use true opinions as social proof. We never invent reviews."),
+    ("limits", "¿Qué nunca debemos decir o mostrar en tus anuncios?", "Ej.: no prometer resultados médicos, no hablar de la competencia.",
+     "What must we never say or show in your ads?", "E.g.: no medical claims, never mention competitors.",
+     "Para evitar promesas o temas que te pongan en problemas.", "To avoid promises or topics that could get you in trouble."),
+    ("website", "¿Cuál es la página web o tienda en línea de tu negocio?", "Ej.: mitienda.co o https://instagram.com/mitienda. Puedes dejarlo vacío.",
+     "What is your business website or online shop?", "E.g.: myshop.co or https://instagram.com/myshop. You can leave it empty.",
+     "Para que el botón de tus anuncios lleve a tus clientes a un lugar.", "So your ad button sends customers somewhere."),
+    ("whatsapp", "¿Cuál es tu número de WhatsApp para atender a tus clientes?", "Ej.: 300 123 4567. Los botones de tus anuncios abrirán este chat si no hay página web.",
+     "What is your WhatsApp number for customers?", "E.g.: 300 123 4567. Your ad buttons open this chat if there is no website.",
+     "Para que los clientes te escriban directo desde el anuncio.", "So customers can message you straight from the ad."),
+    ("palette", "¿Cuáles son los colores de tu marca? Elige hasta tres con la paleta.", "",
+     "What are your brand colors? Pick up to three with the palette.", "",
+     "Para que las imágenes y videos salgan con los colores de tu marca.", "So images and videos come out in your brand colors."),
 ]
 
 
@@ -138,7 +161,8 @@ def is_complete(b: dict) -> bool:
 
 @router.get("")
 def read(user: dict = Depends(current_user)):
-    return {"brand": get(user["id"]), "interview": [{"field": f, "question": q, "hint": h} for f, q, h in INTERVIEW]}
+    return {"brand": get(user["id"]), "interview": [{"field": f, "question": q, "hint": h, "question_en": qe, "hint_en": he, "why": w, "why_en": we}
+                                              for f, q, h, qe, he, w, we in INTERVIEW]}
 
 
 @router.put("")
