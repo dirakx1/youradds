@@ -27,7 +27,7 @@
     <ul>
       <li><strong>Account information:</strong> name, email address, and Clerk account identifier. Clerk verifies sign-in and may provide your profile image. Google sign-in is handled through Clerk and Google.</li>
       <li><strong>Campaign and creative information:</strong> campaign names and settings, performance metrics, product details, prompts, generated copy and media, and files you upload.</li>
-      <li><strong>Connected-service information:</strong> advertising and messaging platform credentials or identifiers you choose to save, and provider responses needed to perform requested actions. Stored platform credentials are encrypted in the application database.</li>
+      <li><strong>Connected-service information:</strong> the platform credentials and identifiers you choose to save, and what those platforms return to us for the actions you request. For Meta this is described in section 4A. Stored platform credentials are encrypted in the application database.</li>
       <li><strong>Leads and messages:</strong> contact details, referral information, message content, opt-out status, and sales details that you or your connected messaging provider submit.</li>
       <li><strong>Technical information:</strong> information needed to operate authentication, requests, security, and error handling. Server logs are kept for at most 90 days.</li>
     </ul>
@@ -36,8 +36,19 @@
     <p>We use information to operate your account; show your campaigns, metrics, creatives, leads, and settings; store connected-service credentials; carry out actions you request; generate content and recommendations; protect the Service; and respond to support or legal requests.</p>
 
     <h2>4. AI and connected providers</h2>
-    <p>When AI features are enabled, prompts and relevant campaign or product context may be sent to Anthropic to generate copy or answers. If you request image or video generation, the relevant prompt and generation request may be sent to Higgsfield. Your product image is handled according to the feature you select.</p>
+    <p>When AI features are enabled, the text you enter (for example prompts, product and brand details) and, for the Copilot, a summary of your campaign results from the last 7 days (which includes data we received from Meta) are sent to Anthropic to generate copy or answers. Anthropic processes it to provide the response and, under its API terms, does not use it to train its models. If you request image or video generation, the relevant prompt and generation request is sent to Higgsfield. You choose whether to use these features.</p>
     <p>When you connect Meta, TikTok, Google Ads, or WhatsApp, information and instructions may be sent to that provider to perform imports, campaign actions, or message handling you request. Providers process information under their own terms and privacy notices. Clerk processes authentication information; Google may process information when you choose Google sign-in. We do not control those providers’ independent privacy practices.</p>
+
+    <h2>4A. Information we receive from Meta</h2>
+    <p>When you choose “Connect with Facebook”, Meta asks you to approve permissions. We request only these, for these purposes:</p>
+    <ul>
+      <li><strong>ads_management:</strong> create ads in the ad account you select (always paused until you activate them or, for accounts we manage for you, you approve the request), pause or resume a campaign and change its daily budget.</li>
+      <li><strong>ads_read:</strong> read your campaigns and their results (impressions, clicks, spend and conversions), account currency and minimum budgets, to show your dashboard, import your existing campaigns and give you recommendations.</li>
+      <li><strong>business_management:</strong> list the ad accounts you can access through your Business portfolio, and operate an ad account you have shared with our business portfolio when you ask us to manage your ads.</li>
+      <li><strong>pages_show_list, pages_read_engagement and instagram_basic:</strong> list your Facebook Pages, read the name of the Page you choose and the Instagram business account linked to it, so your ads run with that identity.</li>
+      <li><strong>pages_manage_ads:</strong> run your ads as your Page. We never publish organic posts.</li>
+    </ul>
+    <p>We use this information only to provide youradds to you. We do not sell it, we do not use it to build profiles of your customers, we do not use it to advertise to you or to others, and we do not use it to train artificial intelligence models. We do not read your Page’s posts, comments, messages or audiences, or your Instagram media. We keep the access token encrypted and delete it when you disconnect or remove youradds in Meta (section 6).</p>
 
     <h2>5. How information is stored and protected</h2>
     <p>Application records are stored in the configured PostgreSQL database. Connected platform credentials are encrypted before storage. Authentication is provided by Clerk. We use access controls intended to limit account data to the relevant signed-in user and take reasonable measures to protect information. No method of storage or transmission is completely secure.</p>
@@ -46,7 +57,7 @@
     <p>We keep information only as long as we need it for the purposes above. In practice:</p>
     <ul>
       <li><strong>Account, campaign, creative, lead and message data:</strong> kept while your account is open. When you ask us to delete your account or data, we delete it within 30 days of verifying your request and confirm by email.</li>
-      <li><strong>Meta, TikTok, Google Ads and WhatsApp connections:</strong> the saved credentials and access tokens are removed when you disconnect in youradds, or when you remove youradds in Meta (Meta notifies us). Imported campaign history is deleted when you ask us to delete your data, as above.</li>
+      <li><strong>Meta, TikTok, Google Ads and WhatsApp connections:</strong> the saved credentials and access tokens are removed when you disconnect in youradds, or when you remove youradds in Meta (Meta notifies us). When you ask us to delete your data, including through Meta’s data deletion request, we also delete the campaigns imported from or published to Meta and their results, as above.</li>
       <li><strong>Generated images and videos:</strong> kept until you delete them or we delete your account.</li>
       <li><strong>Server logs:</strong> kept for at most 90 days.</li>
       <li><strong>Backups:</strong> backups kept by our database provider are rotated out on the provider’s schedule and are not used to restore data you asked us to delete.</li>
@@ -59,12 +70,14 @@
 
     <h2>8. Sharing</h2>
     <p>We share information with service providers only as needed to host and operate the Service, authenticate users, provide AI features, or carry out connections you choose. We may also disclose information when required by law or reasonably necessary to protect users, the Service, or others. We do not make your account data available to other users.</p>
+    <p><strong>Accounts we manage for you.</strong> If you ask us to manage your ads, our authorized staff can view and operate your youradds account and, through the ad account you share with our business portfolio, your Meta ad account. Staff actions in your account are recorded in an audit log, you are shown what changed, spending increases need your approval unless you allowed otherwise, and you can end management at any time in youradds or by removing us as a partner in Meta Business settings.</p>
 
     <h2>9. Your choices and rights</h2>
     <p>You can manage or remove saved platform connections in the Service. Depending on where you live, you may have rights to request access to, correction of, deletion of, or a copy of your personal information, or to object to or restrict certain processing. Contact <a href="mailto:contact@youradds.co">contact@youradds.co</a> to make a request. You may also contact the relevant provider about information it processes independently.</p>
+    <p>If you are in Colombia, Law 1581 of 2012 gives you the right to know, update and correct your data, to ask for proof of your authorization, to be told how we use your data, to revoke your authorization and request deletion, and to complain to the Superintendence of Industry and Commerce. Write to <a href="mailto:contact@youradds.co">contact@youradds.co</a> and we will answer within the legal deadlines.</p>
 
     <h2>10. Children and international processing</h2>
-    <p>The Service is intended for business use and is not directed to children. The operator’s hosting location and connected providers may process information in countries other than your own, subject to the safeguards those services provide and any applicable law.</p>
+    <p>The Service is intended for business use and is not directed to children under 18. Our servers are in the United States (Amazon Web Services, N. Virginia), and our database, authentication, AI, video and email providers process information in the United States and other countries where they operate. By using the Service you understand that your information is processed outside your country. We rely on the safeguards each provider offers and on applicable law.</p>
 
     <h2>11. Updates</h2>
     <p>We may update this Policy as the Service changes. We will post the current version here and revise the “Last updated” date. Where required, we will provide additional notice or request consent.</p>

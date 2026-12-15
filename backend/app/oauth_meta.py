@@ -237,16 +237,20 @@ def parse_signed_request(signed: str) -> dict:
     return data
 
 
-def forget_meta_user(meta_user_id: str) -> int:
-    """Delete the saved Meta connection (token, ids, ownership links) of the account linked to this Facebook user."""
+def forget_meta_user(meta_user_id: str, history: bool = False) -> int:
+    """Delete the saved Meta connection (token, ids, ownership links) of the account linked to this Facebook user.
+    With history=True (a data-deletion request) also delete the campaigns that came from or went to Meta, with their daily
+    results and approval requests. Creatives, videos, leads and the brand are the owner's own work and stay."""
     from sqlalchemy import delete, select
     from .db import session_scope
-    from .models import ConnectionLink, Credential
+    from .models import Campaign, ConnectionLink, Credential
     with session_scope() as session:
         owners = list(session.scalars(select(ConnectionLink.user_id).where(
             ConnectionLink.service == "meta", ConnectionLink.kind == "user",
             ConnectionLink.external_id == creds._external_id("meta", "meta_user_id", {"meta_user_id": meta_user_id}))))
         for uid in owners:
+            if history:
+                session.execute(delete(Campaign).where(Campaign.user_id == uid, Campaign.platform == "meta", Campaign.demo == 0))
             session.execute(delete(Credential).where(Credential.user_id == uid, Credential.service == "meta"))
             session.execute(delete(ConnectionLink).where(ConnectionLink.user_id == uid, ConnectionLink.service == "meta"))
     return len(owners)
@@ -267,7 +271,7 @@ async def deauthorize(request: Request):
 @public.post("/data-deletion")
 async def data_deletion(request: Request):
     user = str((await _signed(request))["user_id"])
-    forget_meta_user(user)
+    forget_meta_user(user, history=True)
     code = hmac.new(env("META_APP_SECRET").encode(), f"del:{user}".encode(), hashlib.sha256).hexdigest()[:20]
     base = (env("PUBLIC_BASE_URL") or "https://youradds.co").rstrip("/")
     return JSONResponse({"url": f"{base}/api/oauth/meta/deletion-status?code={code}", "confirmation_code": code})

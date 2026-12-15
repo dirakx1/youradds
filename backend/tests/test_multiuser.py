@@ -143,6 +143,27 @@ class FacebookConnectTests(ApiTestCase):
         self.assertEqual(r.status_code, 200)
         self.assertEqual(creds.get(uid, "meta"), {})
 
+    def test_data_deletion_also_removes_meta_campaign_history_but_deauthorize_does_not(self):
+        self.login("ONE1")
+        uid, other = self.user_ids["user_one"], self.user_ids["user_two"]
+        hdr = {"Authorization": "", "Content-Type": "application/x-www-form-urlencoded"}
+        with self.engine.begin() as c:
+            for u, plat, demo, name in ((uid, "meta", 0, "imported"), (uid, "meta", 1, "sample"), (uid, "tiktok", 0, "tt"), (other, "meta", 0, "theirs")):
+                cid = c.execute(text("INSERT INTO yourads.campaigns (user_id, platform, demo, name, external_id) VALUES (:u,:p,:d,:n,'x') RETURNING id"),
+                                {"u": u, "p": plat, "d": demo, "n": name}).scalar_one()
+                c.execute(text("INSERT INTO yourads.metrics (campaign_id, day, impressions, clicks, spend) VALUES (:c,'2026-12-01',10,1,5)"), {"c": cid})
+        def names():
+            with self.engine.connect() as c:
+                return sorted(r[0] for r in c.execute(text("SELECT name FROM yourads.campaigns")))
+        self.client.post("/api/oauth/meta/deauthorize", content=f"signed_request={self.signed('fbuser-ONE1')}", headers=hdr)
+        self.assertEqual(names(), ["imported", "sample", "theirs", "tt"])                 # removing the app keeps history
+        self.login("ONE1")
+        r = self.client.post("/api/oauth/meta/data-deletion", content=f"signed_request={self.signed('fbuser-ONE1')}", headers=hdr)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(names(), ["sample", "theirs", "tt"])                             # their Meta history gone, others untouched
+        with self.engine.connect() as c:
+            self.assertEqual(c.execute(text("SELECT count(*) FROM yourads.metrics")).scalar_one(), 3)
+
     def test_facebook_login_for_business_sends_the_configuration_instead_of_scopes(self):
         import os
         from unittest.mock import patch
